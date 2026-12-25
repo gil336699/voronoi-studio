@@ -1,5 +1,12 @@
 # Voronoi Studio Changelog
 
+## 1.14.0 2026-12-25
+
+- **Small shapes get their cells.** Importing a small or thin SVG shape now lowers the border when it's too wide for it. Before, the 5 mm border of a new design left a 30 × 8.6 mm wing empty, with 0 cells, and left just 1 % of a 44 × 18 mm one. Now they get 1.5 mm and 2 mm. It happens when less than a third of the shape would be left for cells, and the new border is the widest round number, in your units, that leaves at least half.
+- The status line and the Sheet tab say what changed, such as "Lowered from 5 mm". One Undo takes back the shape and the border together, and you can type any border you like. Shapes with enough room, such as a 40 mm coaster or a 200 mm leaf, keep your border, and so does a border you've already made narrow.
+- **Undo and Redo stay on the screen.** A long message, such as one with a long file name, stretched the bottom bar past the window at most window sizes and took Undo and Redo with it. The bar now stays in its place, and long messages use two lines.
+- Tested in Chrome and in WebKit, the engine Safari uses, with real and made-up outlines: a wing, a leaf, a ring, a coaster and a map of thin strips. There are 187 tests, 5 of them new. The check adds at most about 0.2 s to an import, on an outline with thousands of points; ordinary shapes take a few milliseconds.
+
 ## 1.13.5 2026-12-25
 
 - **Space + drag pans right after you click a tool.** In Chrome and Edge, picking a tool with the mouse and then panning with Space edited the design instead: Erase removed cells along the way, Add added one, and Move could shift a point. Now it always pans. A button reached with Tab still takes Space, and so does **More**, which didn't before. Switching to another app while holding Space no longer leaves panning stuck on.

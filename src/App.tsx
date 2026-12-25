@@ -3,7 +3,7 @@ import { Dock, Inspector, ViewBar } from './components/Bars'
 import { FilePanel, type ExportKind } from './components/FilePanel'
 import { ConfirmDialog, HelpDialog, QuickStart, type Pending } from './components/Help'
 import { PatternPanel } from './components/PatternPanel'
-import { SheetPanel } from './components/SheetPanel'
+import { SheetPanel, type Lowered } from './components/SheetPanel'
 import { Stage, type PicturePatch, type StageControls, type Tool } from './components/Stage'
 import { StylePanel } from './components/StylePanel'
 import { TabPanel, Tabs } from './components/Tabs'
@@ -14,12 +14,13 @@ import { EXTENSION, parseProject, ProjectError, serializeProject } from './lib/p
 import { pngProblem, renderPng } from './lib/render'
 import { saveFile } from './lib/saveFile'
 import { readSession, writeSession, type Store } from './lib/session'
+import { borderFor } from './lib/border'
 import type { CheckId } from './lib/preflight'
 import { DEFAULTS, machineOf, seedSettings, stretchOf, type Settings } from './lib/settings'
 import { artworkSvg, laserSvg } from './lib/svgExport'
 import { PICTURE_ACCEPT, PictureError, readPicture } from './lib/pictureFile'
 import { readSvgOutlines, SvgShapeError } from './lib/svgShape'
-import { pixelSize, trimZeros, toUnits, UNIT_LABEL } from './lib/units'
+import { formatLength, pixelSize, trimZeros, toUnits, UNIT_LABEL } from './lib/units'
 import { freshDoc, spacingOf, useDesign, type Doc, type Status } from './useDesign'
 import { usePreflight } from './usePreflight'
 import { integrateDensity, densityField } from './voronoi/density'
@@ -85,6 +86,8 @@ export function App() {
   const [showQuickStart, setShowQuickStart] = useState(() => storage.get(QUICK_START_KEY) !== '1')
   const [pending, setPending] = useState<Pending | null>(null)
   const [openError, setOpenError] = useState('')
+  // A border lowered for an imported shape, so the Sheet tab can say so for as long as both are still in use.
+  const [lowered, setLowered] = useState<Lowered | null>(null)
   const frameRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<StageControls | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
@@ -216,13 +219,20 @@ export function App() {
       const outlines = readSvgOutlines(await file.text())
       const shape = shapeFromOutlines(outlines.rings, file.name, outlines.units)
       const edited = design.doc.handEdited
+      // A border made for a bigger sheet can leave a small shape without cells, so it's lowered in the same Undo step.
+      const { border: was, units, dpi } = latest.current.doc.settings
+      const border = borderFor(shape, was, units, dpi)
       // Open lines in the same file are veins, placed on the outline they were drawn with.
       const veinLines = outlines.lines.length ? veinsFromLines(outlines.lines, file.name, boxOf(outlines.rings)) : null
-      design.change({ shape: 'custom', customShape: shape, width: shape.width, height: shape.height, ...(veinLines ? { veinLines, veins: 'imported' as const } : {}) }, 'customShape')
+      design.change({ shape: 'custom', customShape: shape, width: shape.width, height: shape.height, border, ...(veinLines ? { veinLines, veins: 'imported' as const } : {}) }, 'customShape')
       if (edited) design.generate() // already confirmed: start fresh in the new shape
+      setLowered(border < was ? { from: was, to: border, shape } : null)
       chooseTab('sheet')
       const veined = veinLines ? ` Its ${veinLines.lines.length} open ${veinLines.lines.length === 1 ? 'line is a vein' : 'lines are veins'}, on the Pattern tab.` : ''
-      const using = outlines.fromClip ? `${file.name} is a picture, so the outline of its clipping mask is the sheet.` : `Using ${file.name} as the sheet.`
+      // The lowered border goes first: a long message can be cut off at the end of the status line.
+      const fitted = border < was ? `Border lowered to ${formatLength(border, units, dpi, true)}, so cells fit` : ''
+      const using = outlines.fromClip ? `${file.name} is a picture, so the outline of its clipping mask is the sheet.${fitted && ` ${fitted}.`}`
+        : fitted ? `${fitted} in ${file.name}.` : `Using ${file.name} as the sheet.`
       setStatus({ text: `${using}${veined}`, warning: outlines.fromClip })
     } catch (error) {
       const known = error instanceof SvgShapeError || error instanceof ShapeError
@@ -428,7 +438,8 @@ export function App() {
         <PatternPanel s={s} change={design.change} stale={doc.stale} onApply={applySettings} actualCount={count}
           autoSpacingValue={design.spacing || autoSpacingFor(s)} exactSpacing={exactSpacing} capped={design.capped} onShuffle={generateNew} onChoosePicture={choosePicture} onImportVeins={importVeins} />
       </TabPanel>
-      <TabPanel idBase="design" id="sheet" value={tab}><SheetPanel s={s} change={design.change} onImportShape={importShape} noRoom={noRoom} /></TabPanel>
+      <TabPanel idBase="design" id="sheet" value={tab}><SheetPanel s={s} change={design.change} onImportShape={importShape} noRoom={noRoom}
+        lowered={lowered && s.shape === 'custom' && s.customShape === lowered.shape && s.border === lowered.to ? lowered : null} /></TabPanel>
       <TabPanel idBase="design" id="style" value={tab}><StylePanel s={s} change={design.change} holes={geometry.metrics.holes} dropped={geometry.metrics.dropped} /></TabPanel>
       <TabPanel idBase="design" id="file" value={tab}>
         <FilePanel s={s} change={design.change} unsaved={design.unsaved} storageFull={storageFull} busy={design.busy} openError={openError} holes={cellStyle === 'holes' ? geometry.holes.length : null}

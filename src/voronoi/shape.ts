@@ -112,6 +112,17 @@ export function cachedOffset(rings: Polygon[], delta: number): Polygon[] {
   return out
 }
 
+// The area a border d wide leaves, 0–1 of the whole, within about 0.5 %. The outline and its round corners are kept only
+// as fine as that needs, since a wide exact offset of a detailed outline can take over a second.
+export function roomLeft(rings: Polygon[], d: number): number {
+  const area = ringsArea(rings)
+  if (!(area > 0)) return 0
+  if (d < 1e-12) return 1
+  const rough = Math.max(0.002, d / 100)
+  const paths = simplifyPathsD(toPaths(rings), rough, true)
+  return Math.max(0, ringsArea(fromPaths(inflatePathsD(paths, -d, JoinType.Round, EndType.Polygon, 2, PRECISION, rough)))) / area
+}
+
 export const difference = (a: Polygon[], b: Polygon[]) => fromPaths(differenceD(toPaths(a), toPaths(b), FillRule.NonZero, PRECISION))
 
 // Outer outlines with their holes, from a set of rings.

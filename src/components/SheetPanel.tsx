@@ -3,7 +3,7 @@ import { matchPreset, presetSize, SHEET_PRESETS } from '../lib/presets'
 import { RANGES, type Settings } from '../lib/settings'
 import { formatLength, pixelSize, type Units } from '../lib/units'
 import type { Shape } from '../voronoi/region'
-import { holeCount } from '../voronoi/shape'
+import { holeCount, type CustomShape } from '../voronoi/shape'
 import { Button, LengthField, NumberField, Section, Segmented, SwitchField, type Option } from './Controls'
 import { Icon } from './Icon'
 import type { Change } from './PatternPanel'
@@ -24,8 +24,11 @@ const ASSUMED = {
   illustrator: 'The file doesn’t say how big it is. It looks like it came from Illustrator, so it was read at 72 units per inch. Check the width and height.',
 }
 
+// A border the app lowered so cells fit an imported shape, in mm.
+export type Lowered = { from: number; to: number; shape: CustomShape }
+
 // Memoised: the panel only re-renders when its own props change, not on every relax step.
-export const SheetPanel = memo(function SheetPanel({ s, change, onImportShape, noRoom }: { s: Settings; change: Change; onImportShape: () => void; noRoom: boolean }) {
+export const SheetPanel = memo(function SheetPanel({ s, change, onImportShape, noRoom, lowered }: { s: Settings; change: Change; onImportShape: () => void; noRoom: boolean; lowered: Lowered | null }) {
   const preset = matchPreset(s.width, s.height, s.shape, s.units, s.dpi)
   const [pw, ph] = pixelSize(s.width, s.height, s.dpi)
   const maxBorder = Math.min(s.width, s.height) / 3
@@ -79,6 +82,7 @@ export const SheetPanel = memo(function SheetPanel({ s, change, onImportShape, n
         tip={s.cellStyle === 'holes' ? 'Width of the solid frame between the sheet edge and the holes.' : 'Gap between the sheet edge and the pattern.'}
         onChange={border => change({ border }, 'border')} />
       {noRoom && <div className="notice" role="status"><p>No cells fit inside this border: every part of the shape is narrower than twice the border. Lower the border to make room.</p></div>}
+      {lowered && <p className="hint">Lowered from {formatLength(lowered.from, s.units, s.dpi, true)}, which left too little room for cells in {lowered.shape.name}.</p>}
       <NumberField label="Pixels per inch" value={s.dpi} min={RANGES.dpi[0]} max={RANGES.dpi[1]} suffix="ppi"
         tip="Resolution for pixel sizes and PNG export. 300 suits print; 72–144 suits screens." onChange={dpi => change({ dpi: Math.round(dpi) }, 'dpi')} />
       <SwitchField label="Keep points when the sheet changes" checked={s.keepPoints}

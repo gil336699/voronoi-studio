@@ -86,6 +86,7 @@ Any closed outline in an SVG can be the sheet: a logo, a lamp shade, a pill-shap
 | What's read | Paths, rectangles (rounded too), circles, ellipses and polygons, with their transforms. Curves are flattened to within 0.02 mm, or 1/20,000 of the drawing's size when that's finer (0.002 mm for a 40 mm drawing), and keep their leftmost, rightmost, top and bottom points, so the size comes out exact and a small drawing stays smooth when it's made bigger. Points are kept to 0.1 µm. Open lines become the design's veins (see Imported, under Veins). |
 | Holes | Outlines inside other outlines are holes, the way laser software reads nested cut lines. Overlapping outlines cancel where they overlap. |
 | Separate pieces | Every piece gets its share of cells, such as each letter of a logo. Even placement grows outwards from its points, so it starts again in any piece it can't reach. A border shrinks every piece, so thin letters can disappear; use a small or zero border for lettering. If the border leaves nothing, the status and the Sheet tab say so. |
+| Small or thin shapes | A border made for a bigger sheet can leave no room: 5 mm leaves 1 % of a 44 × 18 mm wing. When importing a shape would leave less than a third of it for cells, the border is lowered to the widest round number, in your units, that leaves at least half. The status and the Sheet tab say so, one Undo takes back the shape and the border together, and you can type another border at any time. Shapes with enough room keep yours |
 | Pictures | When Illustrator can't write a shape's look as SVG (a freeform gradient, a mesh or an effect), it saves a picture of the shape trimmed by a clipping mask. A file like that, with no closed outlines of its own, gives the mask's outline instead, placed where the mask is used, and the app says so. A picture with no mask can't be used; the app says how to fix it in Illustrator. |
 | Size | Taken from the file's width and height. A file that doesn't give them is read at 96 units per inch, the web standard, or 72 if it looks like it came from Illustrator. The Sheet tab says when it had to assume, so check the size there. |
 | Resizing | Width and height keep the shape's proportions. Swap is off, since it would stretch the shape. |
@@ -218,7 +219,7 @@ Exports and Save use the system save dialog where the browser has one, and downl
 | Preset, Units, Width, Height | Sheet size. Switching units converts the numbers; the sheet keeps its size. |
 | Shape | Rectangle, the ellipse that fits the width and height, or Imported. |
 | Import SVG shape… | Use a closed outline from an SVG as the sheet. Dropping an SVG on the window does the same. |
-| Border | Gap between the sheet edge and the pattern. In Holes style, the width of the solid frame. |
+| Border | Gap between the sheet edge and the pattern. In Holes style, the width of the solid frame. Lowered when you import a shape too small or thin for it. |
 | Pixels per inch | Resolution for pixel sizes and PNG. On a pixel sheet, changing it keeps the pixel size. |
 | Keep points when the sheet changes | On: points stretch to the new size or shape. Off: a new pattern is made. |
 | Cell style | Lines or Holes. |
