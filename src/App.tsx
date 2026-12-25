@@ -3,7 +3,7 @@ import { Dock, Inspector, ViewBar } from './components/Bars'
 import { FilePanel, type ExportKind } from './components/FilePanel'
 import { ConfirmDialog, HelpDialog, QuickStart, type Pending } from './components/Help'
 import { PatternPanel } from './components/PatternPanel'
-import { SheetPanel, type Lowered } from './components/SheetPanel'
+import { SheetPanel } from './components/SheetPanel'
 import { Stage, type PicturePatch, type StageControls, type Tool } from './components/Stage'
 import { StylePanel } from './components/StylePanel'
 import { TabPanel, Tabs } from './components/Tabs'
@@ -14,7 +14,7 @@ import { EXTENSION, parseProject, ProjectError, serializeProject } from './lib/p
 import { pngProblem, renderPng } from './lib/render'
 import { saveFile } from './lib/saveFile'
 import { readSession, writeSession, type Store } from './lib/session'
-import { borderFor } from './lib/border'
+import { fitShape, fittedNow, type Fitted } from './lib/fitShape'
 import type { CheckId } from './lib/preflight'
 import { DEFAULTS, machineOf, seedSettings, stretchOf, type Settings } from './lib/settings'
 import { artworkSvg, laserSvg } from './lib/svgExport'
@@ -86,8 +86,8 @@ export function App() {
   const [showQuickStart, setShowQuickStart] = useState(() => storage.get(QUICK_START_KEY) !== '1')
   const [pending, setPending] = useState<Pending | null>(null)
   const [openError, setOpenError] = useState('')
-  // A border lowered for an imported shape, so the Sheet tab can say so for as long as both are still in use.
-  const [lowered, setLowered] = useState<Lowered | null>(null)
+  // The border and cell count chosen for the last imported shape, so the panels can say what was lowered.
+  const [fitted, setFitted] = useState<Fitted | null>(null)
   const frameRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<StageControls | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
@@ -169,6 +169,13 @@ export function App() {
     run: () => design.generate(randomSeed()),
   }), [guard, doc.handEdited, design])
 
+  // The other cell count for an imported shape, from the note about it.
+  const chooseCells = (count: number) => guard(doc.handEdited, {
+    title: 'Replace your edited points?', confirm: `Use ${count.toLocaleString()} cells`,
+    body: 'A new pattern replaces the points you moved, added or erased. Undo brings them back.',
+    run: () => { design.change({ count }, 'cellChoice', true); setStatus(null) }, // "cells to 40" isn't true any more
+  })
+
   const applySettings = () => guard(true, {
     title: 'Apply the new settings?', confirm: 'Apply settings',
     body: 'Your hand-edited points will be replaced by a new pattern from the current settings. Undo brings them back.',
@@ -218,21 +225,22 @@ export function App() {
     try {
       const outlines = readSvgOutlines(await file.text())
       const shape = shapeFromOutlines(outlines.rings, file.name, outlines.units)
-      const edited = design.doc.handEdited
-      // A border made for a bigger sheet can leave a small shape without cells, so it's lowered in the same Undo step.
-      const { border: was, units, dpi } = latest.current.doc.settings
-      const border = borderFor(shape, was, units, dpi)
       // Open lines in the same file are veins, placed on the outline they were drawn with.
       const veinLines = outlines.lines.length ? veinsFromLines(outlines.lines, file.name, boxOf(outlines.rings)) : null
-      design.change({ shape: 'custom', customShape: shape, width: shape.width, height: shape.height, border, ...(veinLines ? { veinLines, veins: 'imported' as const } : {}) }, 'customShape')
-      if (edited) design.generate() // already confirmed: start fresh in the new shape
-      setLowered(border < was ? { from: was, to: border, shape } : null)
+      // A border and a cell count made for a bigger sheet can leave a small shape empty, or with cells too small to cut, so
+      // they're lowered in the same Undo step.
+      const now = latest.current.doc.settings
+      const fit = fitShape(shape, now, fitted, veinLines ? { veinLines, veins: 'imported' } : {})
+      design.change(fit.patch, 'customShape', true) // replacing hand edits is already confirmed
+      setFitted(fit.fitted)
       chooseTab('sheet')
       const veined = veinLines ? ` Its ${veinLines.lines.length} open ${veinLines.lines.length === 1 ? 'line is a vein' : 'lines are veins'}, on the Pattern tab.` : ''
-      // The lowered border goes first: a long message can be cut off at the end of the status line.
-      const fitted = border < was ? `Border lowered to ${formatLength(border, units, dpi, true)}, so cells fit` : ''
-      const using = outlines.fromClip ? `${file.name} is a picture, so the outline of its clipping mask is the sheet.${fitted && ` ${fitted}.`}`
-        : fitted ? `${fitted} in ${file.name}.` : `Using ${file.name} as the sheet.`
+      // What was lowered goes first: a long message can be cut off at the end of the status line.
+      const { border, cells, more } = fit.fitted, thin = border.to < border.from, few = !more && cells.to < cells.from
+      const lower = [thin && `border lowered to ${formatLength(border.to, now.units, now.dpi, true)}`, few && `cells ${thin ? '' : 'lowered '}to ${cells.to.toLocaleString()}`].filter(Boolean).join(' and ')
+      const fits = lower && `${lower[0].toUpperCase()}${lower.slice(1)}`
+      const using = outlines.fromClip ? `${file.name} is a picture, so the outline of its clipping mask is the sheet.${fits && ` ${fits}.`}`
+        : fits ? `${fits} to suit ${file.name}.` : `Using ${file.name} as the sheet.`
       setStatus({ text: `${using}${veined}`, warning: outlines.fromClip })
     } catch (error) {
       const known = error instanceof SvgShapeError || error instanceof ShapeError
@@ -411,6 +419,9 @@ export function App() {
   // A border wider than half of every part of an imported shape leaves nowhere for cells.
   // (Rectangles and ellipses can't run out: their border is capped at a third of the sheet.)
   const noRoom = geometry.region.shape === 'custom' && !geometry.region.rings?.length
+  const lowered = fittedNow(fitted, s)
+  const loweredBorder = lowered.border && fitted ? { ...lowered.border, shape: fitted.shape } : null
+  const cellChoice = lowered.cells && { ...lowered.cells, count: s.count }
   const statusText = status?.text ?? (design.busy ? 'Updating the pattern…' : noRoom ? 'No cells fit inside the border.'
     : [`${count.toLocaleString()} cells`, ...notes].filter(Boolean).join(' · '))
 
@@ -436,10 +447,11 @@ export function App() {
       ]} />
       <TabPanel idBase="design" id="pattern" value={tab}>
         <PatternPanel s={s} change={design.change} stale={doc.stale} onApply={applySettings} actualCount={count}
-          autoSpacingValue={design.spacing || autoSpacingFor(s)} exactSpacing={exactSpacing} capped={design.capped} onShuffle={generateNew} onChoosePicture={choosePicture} onImportVeins={importVeins} />
+          autoSpacingValue={design.spacing || autoSpacingFor(s)} exactSpacing={exactSpacing} capped={design.capped} onShuffle={generateNew} onChoosePicture={choosePicture} onImportVeins={importVeins}
+          cellChoice={cellChoice} onCells={chooseCells} />
       </TabPanel>
       <TabPanel idBase="design" id="sheet" value={tab}><SheetPanel s={s} change={design.change} onImportShape={importShape} noRoom={noRoom}
-        lowered={lowered && s.shape === 'custom' && s.customShape === lowered.shape && s.border === lowered.to ? lowered : null} /></TabPanel>
+        lowered={loweredBorder} cellChoice={cellChoice} onCells={chooseCells} /></TabPanel>
       <TabPanel idBase="design" id="style" value={tab}><StylePanel s={s} change={design.change} holes={geometry.metrics.holes} dropped={geometry.metrics.dropped} /></TabPanel>
       <TabPanel idBase="design" id="file" value={tab}>
         <FilePanel s={s} change={design.change} unsaved={design.unsaved} storageFull={storageFull} busy={design.busy} openError={openError} holes={cellStyle === 'holes' ? geometry.holes.length : null}

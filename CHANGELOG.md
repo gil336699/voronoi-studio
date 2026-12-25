@@ -1,5 +1,14 @@
 # Voronoi Studio Changelog
 
+## 1.15.0 2026-12-25
+
+- **Small shapes get cells you can cut.** Importing a small SVG shape now lowers the number of cells when they'd be too small for your material. Before, a 30 × 8.6 mm wing got 300 cells, every one under 1 mm wide. Now it gets 40, a 20 mm ring gets 50, and the File tab says "Ready to cut" for both. It works from your smallest web, or in Holes style from the web and the smallest hole, and picks a round number.
+- **Want more cells? One click.** The Sheet and Pattern tabs say what changed and have a **Use 300 cells** button that gives you your own number back; the button then takes you back to the fewer cells. The Cells slider goes anywhere you like, and once you've asked for more, the shapes you import next keep your number.
+- Shapes with enough room, such as a 100 mm coaster or a 200 mm leaf, keep your number of cells. So does a design with Auto spacing off, where the spacing sets the count.
+- **A big shape after a small one gets your border back.** In 1.14.0, a leaf imported after a small wing kept the wing's 1.5 mm border. Now each shape starts from your own border and number of cells.
+- **One Undo takes back an import over hand edits.** Importing a shape after moving, adding or erasing points took two Undos to get back, and after the first one the border was still the lowered one.
+- Tested in Chrome and in WebKit, the engine Safari uses, with a wing, a ring, a coaster, a leaf and a wing with thousands of veins. There are 197 tests, 10 of them new. Imports take as long as before.
+
 ## 1.14.0 2026-12-25
 
 - **Small shapes get their cells.** Importing a small or thin SVG shape now lowers the border when it's too wide for it. Before, the 5 mm border of a new design left a 30 × 8.6 mm wing empty, with 0 cells, and left just 1 % of a 44 × 18 mm one. Now they get 1.5 mm and 2 mm. It happens when less than a third of the shape would be left for cells, and the new border is the widest round number, in your units, that leaves at least half.

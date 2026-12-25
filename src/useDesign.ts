@@ -172,8 +172,9 @@ export function useDesign(initial: () => { doc: Doc; saved: boolean }, onStatus:
     runQueue()
   }, [runQueue])
 
-  const change = useCallback((patch: Partial<Settings>, key?: string) => {
-    const prev = docRef.current
+  // overEdits: replace hand edits with the new pattern, once the person has agreed to that, in the same Undo step.
+  const change = useCallback((patch: Partial<Settings>, key?: string, overEdits = false) => {
+    const prev = overEdits ? { ...docRef.current, handEdited: false, stale: false } : docRef.current
     const { next, remake } = planChange(prev, patch)
     if (next === prev) return // nothing changed
     apply(next, `settings:${key ?? Object.keys(patch).join(',')}`)

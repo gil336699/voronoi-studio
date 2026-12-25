@@ -4,6 +4,7 @@ import { RANGES, type Settings } from '../lib/settings'
 import { formatLength, pixelSize, type Units } from '../lib/units'
 import type { Shape } from '../voronoi/region'
 import { holeCount, type CustomShape } from '../voronoi/shape'
+import { CellNote, type CellChoice } from './CellNote'
 import { Button, LengthField, NumberField, Section, Segmented, SwitchField, type Option } from './Controls'
 import { Icon } from './Icon'
 import type { Change } from './PatternPanel'
@@ -25,10 +26,13 @@ const ASSUMED = {
 }
 
 // A border the app lowered so cells fit an imported shape, in mm.
-export type Lowered = { from: number; to: number; shape: CustomShape }
+export type LoweredBorder = { from: number; to: number; shape: CustomShape }
 
 // Memoised: the panel only re-renders when its own props change, not on every relax step.
-export const SheetPanel = memo(function SheetPanel({ s, change, onImportShape, noRoom, lowered }: { s: Settings; change: Change; onImportShape: () => void; noRoom: boolean; lowered: Lowered | null }) {
+export const SheetPanel = memo(function SheetPanel({ s, change, onImportShape, noRoom, lowered, cellChoice, onCells }: {
+  s: Settings; change: Change; onImportShape: () => void; noRoom: boolean; lowered: LoweredBorder | null
+  cellChoice: CellChoice | null; onCells: (count: number) => void
+}) {
   const preset = matchPreset(s.width, s.height, s.shape, s.units, s.dpi)
   const [pw, ph] = pixelSize(s.width, s.height, s.dpi)
   const maxBorder = Math.min(s.width, s.height) / 3
@@ -74,6 +78,7 @@ export const SheetPanel = memo(function SheetPanel({ s, change, onImportShape, n
         <b>{s.customShape.name}</b>: {formatLength(s.customShape.width, s.units, s.dpi)} × {formatLength(s.customShape.height, s.units, s.dpi)} as imported
         {holes ? `, ${holes} ${holes === 1 ? 'hole' : 'holes'}` : ''}.{custom ? '' : ' Choose Imported to use it.'}
       </p>}
+      {cellChoice && <CellNote choice={cellChoice} onChoose={onCells} />}
       {custom && custom.sized !== 'file' && <div className="notice" role="status"><p>{ASSUMED[custom.sized]}</p></div>}
     </Section>
 

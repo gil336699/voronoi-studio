@@ -168,6 +168,10 @@ button.wide { width: 100%; margin-top: 10px; }
 .hint { margin-top: 8px; color: var(--label-2); font-size: 12px; line-height: 1.4; }
 .hint b { color: var(--label); font-weight: 600; }
 .hint.error { color: var(--red-text); }
+.cell-note { margin-top: 8px; }
+.cell-note .hint { margin-top: 0; }
+.cell-note button.wide { margin-top: 8px; }
+.cell-note + .notice { margin-top: 12px; }
 
 select {
   min-height: 28px; padding: 0 28px 0 10px; border: 0; border-radius: var(--r-control);

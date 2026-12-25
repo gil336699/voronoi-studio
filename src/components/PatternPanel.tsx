@@ -1,6 +1,7 @@
 import { memo } from 'react'
 import { fieldReady, fieldShare, RANGES, type Settings } from '../lib/settings'
 import { formatLength } from '../lib/units'
+import { CellNote, type CellChoice } from './CellNote'
 import { Button, DraftNumber, LengthField, NumberField, Section, Segmented, SelectField, SliderField, SwitchField, type Option } from './Controls'
 import { clampNote, useNote } from './note'
 import type { Placement } from '../voronoi/seeding'
@@ -81,9 +82,10 @@ const FIELD_HINT: Record<Exclude<FieldKind, 'fixed'>, string> = {
 const size = (w: number, h: number) => `${w.toLocaleString()} × ${h.toLocaleString()} px`
 
 // Memoised: the panel only re-renders when its own props change, not on every relax step.
-export const PatternPanel = memo(function PatternPanel({ s, change, stale, onApply, actualCount, autoSpacingValue, exactSpacing, capped, onShuffle, onChoosePicture, onImportVeins }: {
+export const PatternPanel = memo(function PatternPanel({ s, change, stale, onApply, actualCount, autoSpacingValue, exactSpacing, capped, onShuffle, onChoosePicture, onImportVeins, cellChoice, onCells }: {
   s: Settings; change: Change; stale: boolean; onApply: () => void; actualCount: number; autoSpacingValue: number
   exactSpacing: () => number; capped: boolean; onShuffle: () => void; onChoosePicture: () => void; onImportVeins: () => void
+  cellChoice: CellChoice | null; onCells: (count: number) => void
 }) {
   const [countNote, setCountNote] = useNote()
   const grid = s.placement === 'hex' || s.placement === 'square'
@@ -117,6 +119,7 @@ export const PatternPanel = memo(function PatternPanel({ s, change, stale, onApp
         {countNote && <span className="field-note" role="status">{countNote}</span>}
       </div>
       {(grid || countLocked || capped) && <p className="hint">{capped ? 'Stopped at 20,000 points, the most the app makes. Increase the spacing.' : `${actualCount.toLocaleString()} cells made.`}</p>}
+      {cellChoice && <CellNote choice={cellChoice} onChoose={onCells} />}
 
       <Segmented label="Placement" options={PLACEMENTS} value={s.placement} onChange={placement => change({ placement }, 'placement')} />
       <p className="hint">{PLACEMENT_HINT[s.placement]}</p>
