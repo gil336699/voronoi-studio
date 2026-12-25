@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { Dock, Inspector, ViewBar } from './components/Bars'
 import { FilePanel, type ExportKind } from './components/FilePanel'
 import { ConfirmDialog, HelpDialog, QuickStart, type Pending } from './components/Help'
@@ -13,6 +13,7 @@ import { cutDxf } from './lib/dxfExport'
 import { EXTENSION, parseProject, ProjectError, serializeProject } from './lib/project'
 import { pngProblem, renderPng } from './lib/render'
 import { saveFile } from './lib/saveFile'
+import { readSession, writeSession, type Store } from './lib/session'
 import type { CheckId } from './lib/preflight'
 import { DEFAULTS, machineOf, seedSettings, stretchOf, type Settings } from './lib/settings'
 import { artworkSvg, laserSvg } from './lib/svgExport'
@@ -29,8 +30,6 @@ import { boxOf, shapeFromOutlines, ShapeError } from './voronoi/shape'
 import { veinsFromLines } from './voronoi/veinLines'
 
 type TabId = 'pattern' | 'sheet' | 'style' | 'file'
-const SESSION_KEY = 'voronoi-studio:session'
-const SESSION_UNSAVED_KEY = 'voronoi-studio:session-unsaved'
 const QUICK_START_KEY = 'voronoi-studio:quick-start-dismissed'
 
 const storage = {
@@ -38,16 +37,20 @@ const storage = {
   set: (key: string, value: string) => { try { localStorage.setItem(key, value) } catch { /* private mode or full: skip */ } },
 }
 
+// This tab's storage and the browser's shared one, or null where a browser blocks them.
+const store = (which: 'sessionStorage' | 'localStorage'): Store | null => { try { return window[which] } catch { return null } }
+
 // The last session comes back after a reload or a closed tab, so work is never lost to an accident.
-function initialDesign(): { doc: Doc; saved: boolean; restored: boolean } {
-  const text = storage.get(SESSION_KEY)
-  if (text) {
+function initialDesign(): { doc: Doc; saved: boolean; status: Status } {
+  const copy = readSession(store('sessionStorage'), store('localStorage'))
+  if (copy) {
     try {
-      const design = parseProject(text)
-      return { doc: { ...design, stale: false }, saved: storage.get(SESSION_UNSAVED_KEY) !== '1', restored: true }
+      const design = parseProject(copy.text)
+      return { doc: { ...design, stale: false }, saved: copy.saved, status: copy.old
+        ? { text: 'Restored an older copy: the browser had no room for the latest.', warning: true } : { text: 'Restored your last session.' } }
     } catch { /* an unreadable session starts fresh */ }
   }
-  return { doc: freshDoc(DEFAULTS), saved: true, restored: false }
+  return { doc: freshDoc(DEFAULTS), saved: true, status: null }
 }
 
 // The spacing Auto spacing would use, shown in the Spacing field while it is on.
@@ -68,9 +71,10 @@ const baseName = (s: Settings) => {
 
 export function App() {
   const [first] = useState(initialDesign)
-  const [status, setStatus] = useState<Status>(() => (first.restored ? { text: 'Restored your last session.' } : null))
-  // Warnings stay until something else happens, and a save's result until it fades; Auto-relax's step messages don't count.
-  const designStatus = useCallback((next: Status) => setStatus(prev => (next?.quiet && (prev?.warning || prev?.keep) ? prev : next)), [])
+  const [status, setStatus] = useState<Status>(first.status)
+  // Warnings stay until something else happens, a save's result until it fades and "Reading…" until the file is read;
+  // Auto-relax's step messages don't count.
+  const designStatus = useCallback((next: Status) => setStatus(prev => (next?.quiet && (prev?.warning || prev?.keep || prev?.reading) ? prev : next)), [])
   const design = useDesign(() => first, designStatus)
   const { doc } = design
   const s = doc.settings
@@ -90,7 +94,7 @@ export function App() {
 
   // Routine messages fade back to the cell count; warnings stay until something else happens.
   useEffect(() => {
-    if (!status || status.warning) return
+    if (!status || status.warning || status.reading) return
     const timer = window.setTimeout(() => setStatus(null), 5000)
     return () => window.clearTimeout(timer)
   }, [status])
@@ -120,12 +124,18 @@ export function App() {
 
   // Keep a copy of the session: a moment after the last change, at least every 2 s while Auto-relax keeps
   // changing the points, and at once when the page is hidden or closed.
+  // storageFull: the browser's shared storage has no room for it (or is turned off), so closing the tab would lose the design.
   const latest = useRef({ doc, unsaved: design.unsaved })
   const autosave = useRef<Autosave | null>(null)
+  const [storageFull, setStorageFull] = useState(false)
+  const warned = useRef(false)
   useEffect(() => {
     const a = createAutosave(() => {
-      storage.set(SESSION_KEY, serializeProject(latest.current.doc))
-      storage.set(SESSION_UNSAVED_KEY, latest.current.unsaved ? '1' : '0')
+      const full = !writeSession(store('sessionStorage'), store('localStorage'), serializeProject(latest.current.doc), latest.current.unsaved)
+      const risk = full && latest.current.unsaved
+      if (risk && !warned.current) setStatus({ text: 'This browser has no room for a copy of the design. Save it as a file.', warning: true })
+      warned.current = risk
+      setStorageFull(full)
     })
     autosave.current = a
     const hidden = () => { if (document.visibilityState === 'hidden') a.flush() }
@@ -137,6 +147,15 @@ export function App() {
     latest.current = { doc, unsaved: design.unsaved }
     autosave.current?.changed()
   }, [doc, design.unsaved])
+
+  // With no copy kept, the browser asks before the tab closes on unsaved work.
+  const atRisk = storageFull && design.unsaved
+  useEffect(() => {
+    if (!atRisk) return
+    const ask = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', ask)
+    return () => window.removeEventListener('beforeunload', ask)
+  }, [atRisk])
 
   // Asks before discarding unsaved work, in an in-app dialog (embedded browsers can block confirm()).
   const guard = useCallback((when: boolean, p: Pending) => { if (when) setPending(p); else p.run() }, [])
@@ -157,7 +176,7 @@ export function App() {
     title: 'Start a new design?', confirm: 'Discard and start new',
     body: 'Unsaved changes in the current design will be lost. Undo can still bring it back during this session.',
     // The machine values for Ready to cut? stay: they describe the laser and material, not the design.
-    run: () => { design.replace(freshDoc({ ...DEFAULTS, ...machineOf(s), seed: randomSeed() }), true); setStatus({ text: 'New design.' }) },
+    run: () => { design.replace(freshDoc({ ...DEFAULTS, ...machineOf(s), seed: randomSeed() }), true); setOpenError(''); setStatus({ text: 'New design.' }) },
   })
 
   const openProject = () => guard(design.unsaved, {
@@ -166,7 +185,10 @@ export function App() {
     run: () => fileInput.current?.click(),
   })
 
+  const reading = (file: File) => setStatus({ text: `Reading ${file.name}…`, reading: true })
+
   const readProject = async (file: File) => {
+    reading(file)
     try {
       const opened = parseProject(await file.text(), machineOf(s))
       design.replace({ ...opened, stale: false }, true)
@@ -174,6 +196,7 @@ export function App() {
       setStatus({ text: `Opened ${file.name}.` })
     } catch (error) {
       // The current design stays as it was.
+      setStatus(null)
       setOpenError(error instanceof ProjectError ? error.message : `${file.name} could not be read.`)
       chooseTab('file')
     }
@@ -188,6 +211,7 @@ export function App() {
   const importShape = () => replaceEdits(() => shapeInput.current?.click())
 
   const readShape = async (file: File) => {
+    reading(file)
     try {
       const outlines = readSvgOutlines(await file.text())
       const shape = shapeFromOutlines(outlines.rings, file.name, outlines.units)
@@ -210,6 +234,7 @@ export function App() {
   // by its page. A pattern setting, so with hand edits they wait to be applied.
   const importVeins = useCallback(() => veinInput.current?.click(), [])
   const readVeins = async (file: File) => {
+    reading(file)
     try {
       const found = readSvgOutlines(await file.text(), 0.02, true)
       const box: [number, number, number, number] = found.rings.length ? boxOf(found.rings)
@@ -231,7 +256,7 @@ export function App() {
   // A picture for the Picture gradient. It's a pattern setting, so with hand edits it waits to be applied.
   const choosePicture = useCallback(() => pictureInput.current?.click(), [])
   const readDensityPicture = async (file: File) => {
-    setStatus({ text: `Reading ${file.name}…` })
+    reading(file)
     try {
       const densityPicture = await readPicture(file)
       design.change({ density: 'picture', densityPicture, showPicture: true }, 'densityPicture')
@@ -281,8 +306,18 @@ export function App() {
   const saveProject = async () => {
     const snapshot = doc
     const name = `${baseName(s)}${EXTENSION}`
-    if (report(name, await saveFile(name, serializeProject(snapshot), 'application/json', 'Voronoi Studio project'))) design.markSaved(snapshot)
+    if (report(name, await saveFile(name, serializeProject(snapshot), 'application/json', 'Voronoi Studio project'))) { design.markSaved(snapshot); setOpenError('') }
   }
+
+  // ⌘S: a number still being typed is applied first, and a pattern on its way is waited for, so the file holds what's
+  // shown a moment later. (Before 1.13.5 it held the old points with the new settings.)
+  const saveAsked = useRef(false)
+  const [, look] = useReducer((n: number) => n + 1, 0)
+  useEffect(() => {
+    if (!saveAsked.current || design.busy) return
+    saveAsked.current = false
+    void saveProject()
+  })
 
   const exportFile = async (kind: ExportKind) => {
     const base = baseName(s)
@@ -316,6 +351,8 @@ export function App() {
         && !(target instanceof HTMLInputElement && ['range', 'checkbox', 'radio'].includes(target.type))
       const mod = event.metaKey || event.ctrlKey
       const key = event.key.toLowerCase()
+      // Never the browser's own Save Page or Open File, even while a dialog here is open.
+      if (mod && (key === 's' || key === 'o')) event.preventDefault()
       // Esc does one thing: closes a dialog, or leaves a number box, or else goes back to Move and clears a pinned
       // Ready to cut? row. (Before 1.13.3 closing a dialog also cleared the pinned row.)
       if (event.key === 'Escape') {
@@ -324,8 +361,15 @@ export function App() {
         setTool('move'); setPinnedCheck(null); return
       }
       if (pending || showHelp) return
-      if (mod && key === 's') { event.preventDefault(); void saveProject(); return }
-      if (mod && key === 'o') { event.preventDefault(); openProject(); return }
+      // Holding a key repeats it. That's for zooming and undoing; the rest act once per press.
+      if (event.repeat && !['+', '=', '-', '_', 'z', 'y'].includes(key)) return
+      if (mod && key === 's') {
+        if (typing && target instanceof HTMLElement) target.blur()
+        saveAsked.current = true
+        look()
+        return
+      }
+      if (mod && key === 'o') { openProject(); return }
       if (typing) return
       if (mod && key === 'z') { event.preventDefault(); if (event.shiftKey) design.redo(); else design.undo(); return }
       if (mod && key === 'y') { event.preventDefault(); design.redo(); return }
@@ -364,7 +408,7 @@ export function App() {
     <TooltipLayer />
     <div className="stage">
       <Stage geometry={geometry} points={doc.points} settings={s} tool={activeTool} marks={marks} frameRef={frameRef} controlRef={stageRef}
-        onBeginEdit={() => { design.beginEdit(); setStatus(null) }} onPoints={design.editPoints} onRelease={design.releasePoint} onZoom={setZoom}
+        onBeginEdit={() => { design.beginEdit(); setStatus(null) }} onCancelEdit={design.cancelEdit} onPoints={design.editPoints} onRelease={design.releasePoint} onZoom={setZoom}
         onNotice={text => setStatus({ text })} onPicture={movePicture} />
     </div>
 
@@ -387,7 +431,7 @@ export function App() {
       <TabPanel idBase="design" id="sheet" value={tab}><SheetPanel s={s} change={design.change} onImportShape={importShape} noRoom={noRoom} /></TabPanel>
       <TabPanel idBase="design" id="style" value={tab}><StylePanel s={s} change={design.change} holes={geometry.metrics.holes} dropped={geometry.metrics.dropped} /></TabPanel>
       <TabPanel idBase="design" id="file" value={tab}>
-        <FilePanel s={s} change={design.change} unsaved={design.unsaved} busy={design.busy} openError={openError} holes={cellStyle === 'holes' ? geometry.holes.length : null}
+        <FilePanel s={s} change={design.change} unsaved={design.unsaved} storageFull={storageFull} busy={design.busy} openError={openError} holes={cellStyle === 'holes' ? geometry.holes.length : null}
           report={readiness} pinned={pinnedCheck} onPoint={setPointedCheck} onPin={pinCheck}
           onNew={newDesign} onOpen={openProject} onSave={() => void saveProject()} onExport={kind => void exportFile(kind)} />
       </TabPanel>

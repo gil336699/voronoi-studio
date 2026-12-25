@@ -13,8 +13,9 @@ import { PatternClient } from './worker/patternClient'
 export type { Doc }
 // quiet: a routine Auto-relax message, which never replaces a warning that's showing. keep: a save or export's
 // result, which quiet messages don't replace either until it fades (before 1.11.1, "Saved …" lasted one relax step).
+// reading: a file is being read, which can take seconds from OneDrive or iCloud; it stays until the file is read.
 // spoken: what screen readers hear instead of the text, so a step counter isn't read out many times a second.
-export type Status = { text: string; warning?: boolean; quiet?: boolean; keep?: boolean; spoken?: string } | null
+export type Status = { text: string; warning?: boolean; quiet?: boolean; keep?: boolean; reading?: boolean; spoken?: string } | null
 
 const AUTO_MAX_STEPS = 3000
 
@@ -59,6 +60,8 @@ export function useDesign(initial: () => { doc: Doc; saved: boolean }, onStatus:
   const wanted = useRef(false)
   // The point being dragged, which relax steps leave under the pointer until it's let go.
   const held = useRef(-1)
+  // The design, its history and any pattern on its way just before the latest hand edit, so a pinch can take it back.
+  const beforeEdit = useRef<{ doc: Doc; history: History<Doc>; pending: boolean } | null>(null)
   const autoOn = useRef(false)
   const status = useRef(onStatus)
   useEffect(() => { status.current = onStatus }, [onStatus])
@@ -223,10 +226,23 @@ export function useDesign(initial: () => { doc: Doc; saved: boolean }, onStatus:
     const pending = inFlight.current === 'generate' || wanted.current
     drop()
     const before = docRef.current
+    beforeEdit.current = { doc: before, history, pending }
     setHistory(h => record(h, before, null))
     // A new pattern was on its way: the edits keep the old points, so the changed settings wait to be applied.
     if (pending) apply({ ...before, stale: true }, false)
-  }, [apply, drop])
+  }, [apply, drop, history])
+  // Take the latest hand edit back as if it never happened: no Undo step, and Redo is still there.
+  const cancelEdit = useCallback(() => {
+    const start = beforeEdit.current
+    if (!start) return
+    beforeEdit.current = null
+    drop()
+    setHistory(start.history)
+    docRef.current = start.doc
+    setDocState(start.doc)
+    if (start.pending) regenerate()
+    else if (autoOn.current) kickAuto()
+  }, [drop, kickAuto, regenerate])
   const editPoints = useCallback((points: Float64Array, holding = -1) => {
     held.current = holding
     apply({ ...docRef.current, points, handEdited: true }, false)
@@ -258,7 +274,7 @@ export function useDesign(initial: () => { doc: Doc; saved: boolean }, onStatus:
   }, [history, drop, stopAuto])
 
   return {
-    doc, change, generate, relaxOnce, toggleAuto, beginEdit, editPoints, releasePoint, replace, undo, redo, stopAuto,
+    doc, change, generate, relaxOnce, toggleAuto, beginEdit, cancelEdit, editPoints, releasePoint, replace, undo, redo, stopAuto,
     canUndo: history.past.length > 0, canRedo: history.future.length > 0,
     unsaved: doc !== saved, markSaved: (what: Doc) => setSaved(what),
     busy, auto, capped, spacing,

@@ -12,8 +12,8 @@ export type ExportKind = 'png' | 'svg' | 'laser' | 'dxf'
 
 // Memoised: the panel only re-renders when its own props change, not on every relax step.
 // Ready to cut?: report is null until the first check is done; pinned is the row whose highlight stays on the sheet.
-export const FilePanel = memo(function FilePanel({ s, change, unsaved, busy, holes, report, pinned, onPoint, onPin, onNew, onOpen, onSave, onExport, openError }: {
-  s: Settings; change: Change; unsaved: boolean; busy: boolean; holes: number | null // holes in Holes style, else null
+export const FilePanel = memo(function FilePanel({ s, change, unsaved, storageFull, busy, holes, report, pinned, onPoint, onPin, onNew, onOpen, onSave, onExport, openError }: {
+  s: Settings; change: Change; unsaved: boolean; storageFull: boolean; busy: boolean; holes: number | null // holes in Holes style, else null
   report: Preflight | null; pinned: CheckId | null; onPoint: (id: CheckId | null) => void; onPin: (id: CheckId) => void
   onNew: () => void; onOpen: () => void; onSave: () => void; onExport: (kind: ExportKind) => void; openError: string
 }) {
@@ -29,6 +29,7 @@ export const FilePanel = memo(function FilePanel({ s, change, unsaved, busy, hol
   return <>
     <Section title="Project">
       <p className="hint save-state">{unsaved ? <><span className="dot" aria-hidden="true" />Unsaved changes since the last save.</> : 'All changes saved.'}</p>
+      {storageFull && unsaved && <p className="hint error">This browser has no room left for a copy of the design, so it won’t be here after you close the tab. Save it as a file.</p>}
       <div className="button-row three">
         <Button tip="Start a new design with the default settings. Your kerf, smallest web and smallest feature stay." onClick={onNew}>New</Button>
         <Button tip="Open a Voronoi Studio project file (.voronoi.json)." shortcut="⌘O" onClick={onOpen}>Open…</Button>

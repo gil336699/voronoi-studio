@@ -1,5 +1,5 @@
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { isDrag } from '../lib/drag'
+import { isDrag, isPinch } from '../lib/drag'
 import type { Marks } from '../lib/preflight'
 import { drawDesign, type Hover } from '../lib/render'
 import { densitySettings, stretchOf, type Settings } from '../lib/settings'
@@ -32,7 +32,7 @@ const FIT_PADDING = 20
 // The sheet preview. It fills the window behind the panels and fits the sheet into the free area between
 // them (the frame). Pointer input edits points: drag to move, Alt-click to add, Shift-click to erase,
 // Space or the Pan tool to pan, wheel or pinch to zoom.
-export function Stage({ geometry, points, settings, tool, marks, frameRef, controlRef, onBeginEdit, onPoints, onRelease, onZoom, onNotice, onPicture }: {
+export function Stage({ geometry, points, settings, tool, marks, frameRef, controlRef, onBeginEdit, onCancelEdit, onPoints, onRelease, onZoom, onNotice, onPicture }: {
   geometry: Geometry
   points: Float64Array
   settings: Settings
@@ -41,6 +41,7 @@ export function Stage({ geometry, points, settings, tool, marks, frameRef, contr
   frameRef: RefObject<HTMLDivElement | null>
   controlRef: RefObject<StageControls | null>
   onBeginEdit: (kind: EditKind) => void
+  onCancelEdit: () => void // take back the edit just begun: it was the first finger of a pinch
   // held: the index of the point under the pointer while dragging, so Auto-relax leaves it there.
   onPoints: (points: Float64Array, held?: number) => void
   onRelease: () => void
@@ -59,6 +60,8 @@ export function Stage({ geometry, points, settings, tool, marks, frameRef, contr
   const gestures = useRef(0)
   const pointers = useRef(new Map<number, { x: number; y: number }>())
   const space = useRef(false)
+  // When the edit under way began (event time, ms), or −1 with none.
+  const editing = useRef(-1)
   // Latest points for handlers that run between renders.
   const live = useRef(points)
   useEffect(() => { live.current = points }, [points])
@@ -148,14 +151,30 @@ export function Stage({ geometry, points, settings, tool, marks, frameRef, contr
     return () => el.removeEventListener('wheel', onWheel)
   }, [zoomAround])
 
-  // Hold Space to pan, as in most design tools. Ignored while typing.
+  // Hold Space to pan, as in most design tools. Ignored while typing, in a dialog, and on a button reached with the
+  // keyboard, which Space presses. A button that was clicked keeps the focus in Chrome and Edge, and there Space pans too:
+  // before 1.13.5 it pressed the button again, and dragging then edited with the tool just picked (Erase erased).
   useEffect(() => {
-    const typing = (event: KeyboardEvent) => event.target instanceof Element && Boolean(event.target.closest('input, select, textarea, button'))
-    const down = (event: KeyboardEvent) => { if (event.code === 'Space' && !typing(event)) { space.current = true; setCursor('grab'); event.preventDefault() } }
-    const up = (event: KeyboardEvent) => { if (event.code === 'Space') { space.current = false; setCursor('default') } }
+    let clicked = false // whether the focus was last moved by the pointer, not the keyboard
+    const taken = (target: EventTarget | null) => target instanceof Element
+      && Boolean(target.closest('input, select, textarea, [aria-modal]') || (!clicked && target.closest('button, summary')))
+    const stop = () => { if (!space.current) return; space.current = false; setCursor('default') }
+    const down = (event: KeyboardEvent) => {
+      if (event.key === 'Tab' || event.key.startsWith('Arrow')) clicked = false
+      if (event.code === 'Space' && (space.current || !taken(event.target))) { space.current = true; setCursor('grab'); event.preventDefault() }
+    }
+    // Firefox presses a focused button when Space is let go, so that's stopped too.
+    const up = (event: KeyboardEvent) => { if (event.code === 'Space' && space.current) { event.preventDefault(); stop() } }
+    const press = () => { clicked = true }
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
-    return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up) }
+    window.addEventListener('pointerdown', press, true)
+    // Switching to another app while holding Space: its release never arrives here.
+    window.addEventListener('blur', stop)
+    return () => {
+      window.removeEventListener('keydown', down); window.removeEventListener('keyup', up)
+      window.removeEventListener('pointerdown', press, true); window.removeEventListener('blur', stop)
+    }
   }, [])
 
   const hitRadius = (event: React.PointerEvent) => (event.pointerType === 'touch' ? 24 : 12) / scale
@@ -184,10 +203,12 @@ export function Stage({ geometry, points, settings, tool, marks, frameRef, contr
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
     setHover(null)
     if (pointers.current.size === 2) {
-      // Two fingers: pinch to zoom and drag to pan. Whatever one finger started is dropped.
+      // Two fingers: pinch to zoom and drag to pan. What the first finger just did is taken back.
       const [a, b] = [...pointers.current.values()]
       const [wx, wy] = toWorld((a.x + b.x) / 2, (a.y + b.y) / 2)
-      if (drag.current?.kind === 'point') onRelease()
+      if (editing.current >= 0 && isPinch(event.timeStamp - editing.current)) onCancelEdit()
+      else if (drag.current?.kind === 'point') onRelease()
+      editing.current = -1
       drag.current = { kind: 'pinch', distance: Math.hypot(a.x - b.x, a.y - b.y), midX: (a.x + b.x) / 2, midY: (a.y + b.y) / 2, view, worldX: wx, worldY: wy }
       return
     }
@@ -212,7 +233,7 @@ export function Stage({ geometry, points, settings, tool, marks, frameRef, contr
     if (adding) {
       if (!inRegion(x, y)) { onNotice('Points go inside the pattern area, within the border.'); return }
       if (live.current.length / 2 >= 20_000) { onNotice('This design has the most points the app allows (20,000).'); return }
-      onBeginEdit('add')
+      onBeginEdit('add'); editing.current = event.timeStamp
       const [px, py] = clampToRegion(geometry.region, x, y)
       const next = new Float64Array(live.current.length + 2)
       next.set(live.current); next[next.length - 2] = px; next[next.length - 1] = py
@@ -224,7 +245,7 @@ export function Stage({ geometry, points, settings, tool, marks, frameRef, contr
     }
     if (erasing) {
       if (!inRegion(x, y)) return
-      onBeginEdit('erase')
+      onBeginEdit('erase'); editing.current = event.timeStamp
       drag.current = { kind: 'erase', last: eraseAt(x, y, -2) }
       return
     }
@@ -258,7 +279,7 @@ export function Stage({ geometry, points, settings, tool, marks, frameRef, contr
     if ((d?.kind === 'point' || d?.kind === 'picture-move' || d?.kind === 'picture-size') && !d.dragging) {
       if (!isDrag(event.clientX - d.downX, event.clientY - d.downY, event.pointerType)) return
       d.dragging = true
-      if (d.kind === 'point') onBeginEdit('move')
+      if (d.kind === 'point') { onBeginEdit('move'); editing.current = event.timeStamp }
     }
     const [x, y] = toWorld(event.clientX, event.clientY)
     if (d?.kind === 'point') {
@@ -313,6 +334,7 @@ export function Stage({ geometry, points, settings, tool, marks, frameRef, contr
     }
     if (pointers.current.size === 0) {
       if (drag.current?.kind === 'point') onRelease()
+      editing.current = -1
       drag.current = null; setCursor(space.current || tool === 'pan' ? 'grab' : 'default')
     }
   }

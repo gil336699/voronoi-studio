@@ -1,5 +1,20 @@
 # Voronoi Studio Changelog
 
+## 1.13.5 2026-12-25
+
+- **Space + drag pans right after you click a tool.** In Chrome and Edge, picking a tool with the mouse and then panning with Space edited the design instead: Erase removed cells along the way, Add added one, and Move could shift a point. Now it always pans. A button reached with Tab still takes Space, and so does **More**, which didn't before. Switching to another app while holding Space no longer leaves panning stuck on.
+- **Pinching to zoom doesn't edit.** On a phone or tablet, the first finger of a pinch added or erased a cell when Add or Erase was chosen. If a second finger lands within 0.4 s, that edit is now taken back, with no Undo step left behind.
+- **Save waits for the pattern.** Pressing ⌘S while a new pattern was still being made saved the old points under the new settings: a design set to 6,000 cells was saved with 300. Now it saves as soon as the pattern is ready. A number still being typed is entered first, so the file holds the value you see.
+- **Two tabs keep two designs.** Reloading a tab used to bring back whichever design was changed last in any tab, so one tab's work could replace the other's. Each tab now keeps its own.
+- **A full browser says so.** When the browser had no room for its copy of the design, the work was gone after a reload, without a word. Now the app tells you to save a file, the File tab shows it, and closing the tab asks first. If only an older copy could be kept, it says that's what it restored.
+- **Warnings are easy to read.** Orange and red messages were too pale in light mode, 1.8:1 and 3.1:1 against their background. They're now at least 4.5:1, the accessibility minimum, in light and dark.
+- **Holding a key does it once.** Holding P switched Auto-relax on and off, holding G made pattern after pattern, and holding ⌘S saved several files. Zoom and Undo still repeat.
+- **Reading… shows while a file loads.** A project, sheet shape or veins file that's slow to arrive, such as one still in OneDrive or iCloud, now says it's being read, as pictures already did.
+- Sliders are 36 px tall on touch screens, up from 22 px. The message from a file that couldn't be opened goes away after New or Save. ⌘S and ⌘O no longer open the browser's own dialogs while one of the app's is open.
+- Patterns are unchanged: the part that makes them is the same, byte for byte.
+- The README's speeds for dragging a point are measured again, with real holes: 121 ms an update at 10,000 holes. It also says now that open lines in a shape file become veins.
+- Found in three QA rounds on 1.13.4 (user, developer and UI/UX), in Chrome and in WebKit, the engine Safari uses. Each fix was seen to fail on 1.13.4 and pass here. There are 182 tests, 6 of them new. The development tools are updated too, which clears all 12 of their security advisories; the app itself had none.
+
 ## 1.13.4 2026-11-15
 
 - **A new design reads Ready to cut.** In Lines style, cuts shorter than the smallest feature are now a note, with a grey dot, instead of a problem. The laser cuts such a wall as little more than a dot, so the cells around it seem to meet at one corner, but every piece is still cut out. Every new design has some (10 to 17 under 0.5 mm in 40 seeds), so the File tab of a first visit said "1 thing to check before cutting", and it took about 300 relax steps to clear. Now it says "Ready to cut: no piece is narrower than 1 mm." The short cuts are listed after any problems, and pointing at the row still shows them on the sheet.

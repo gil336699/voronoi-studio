@@ -19,6 +19,9 @@
   --on-tint: #fff;
   --red: #ff3b30;
   --orange: #ff9500;
+  /* The same colours as text, dark enough to read on the panels (at least 4.5:1). */
+  --red-text: #b5130a;
+  --orange-text: #8a4b00;
   --green: #34c759;
 
   --label: rgba(0, 0, 0, .86);
@@ -57,6 +60,8 @@
     --tint-hover: #3a9bff;
     --red: #ff453a;
     --orange: #ff9f0a;
+    --red-text: #ff7a72;
+    --orange-text: #ffb340;
     --green: #30d158;
     --label: rgba(255, 255, 255, .92);
     --label-2: rgba(235, 235, 245, .72);
@@ -162,7 +167,7 @@ button.wide { width: 100%; margin-top: 10px; }
 .field:has(:disabled:not(option)) .field-label, .switch-row:has(:disabled), .color-row:has(:disabled) { color: var(--label-3); }
 .hint { margin-top: 8px; color: var(--label-2); font-size: 12px; line-height: 1.4; }
 .hint b { color: var(--label); font-weight: 600; }
-.hint.error { color: var(--red); }
+.hint.error { color: var(--red-text); }
 
 select {
   min-height: 28px; padding: 0 28px 0 10px; border: 0; border-radius: var(--r-control);
@@ -323,7 +328,7 @@ details[open] > summary::after { transform: rotate(45deg); }
 .transport .icon-button { width: 32px; padding: 0; }
 .transport button[aria-pressed='true'] { background: color-mix(in srgb, var(--tint) 18%, transparent); color: var(--tint); }
 .timeline-status { flex: 1; min-width: 0; padding: 0 4px; overflow: hidden; color: var(--label-2); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.timeline-status[data-warning='true'] { color: var(--orange); font-weight: 600; white-space: normal; line-height: 1.3; }
+.timeline-status[data-warning='true'] { color: var(--orange-text); font-weight: 600; white-space: normal; line-height: 1.3; }
 
 /* Tooltip and dialogs sit above everything, on denser glass. */
 .app-tooltip {
@@ -394,6 +399,7 @@ kbd { display: inline-block; padding: 1px 7px; border-radius: 6px; background: v
   .floating-bar button, .tab-list [role='tab'], .button-row[role='group'] button { min-height: 36px; }
   .floating-bar .icon-button { width: 36px; min-width: 36px; }
   select, .number-input { min-height: 36px; }
+  input[type='range'] { height: 36px; }
   /* Small buttons and rows reach at least the 36 px touch size; icon buttons outside the bars get 40 px. */
   .icon-button { width: 40px; min-width: 40px; }
   .floating-bar button, .floating-bar button:has(.compact-label), .transport button:has(.compact-label) { min-width: 36px; width: auto; }

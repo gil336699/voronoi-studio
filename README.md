@@ -56,7 +56,7 @@ Narrower windows show tool and action buttons as symbols only. On tablets the sh
 5. **Style.** **Lines** draws each edge once. **Holes** cuts each cell out, leaving a web of material, with rounded corners and a smallest-hole limit.
 6. **Check, save and export.** **Ready to cut?** on the File tab checks the design against your laser's kerf and your material's smallest web and smallest feature, and shows where any problem is. **Save** writes an editable `.voronoi.json` project with every point. **Laser SVG** and **DXF** are for cutting; **SVG** and **PNG** are for artwork.
 
-The app asks before New, Open, Generate or Apply settings would replace unsaved work or hand edits, and Undo can bring the previous design back. Only real changes count as unsaved: a project you've just opened or saved stays saved through clicks on points and choices of the option already chosen. The current design is also kept in the browser, so it comes back after a reload or a crash. The copy is updated a moment after each change, at least every 2 seconds while Auto-relax runs, and when the tab closes.
+The app asks before New, Open, Generate or Apply settings would replace unsaved work or hand edits, and Undo can bring the previous design back. Only real changes count as unsaved: a project you've just opened or saved stays saved through clicks on points and choices of the option already chosen. The current design is also kept in the browser, so it comes back after a reload or a crash. The copy is updated a moment after each change, at least every 2 seconds while Auto-relax runs, and when the tab closes. Each tab keeps its own design, so two tabs don't overwrite each other; a new tab opens the latest one. If the browser has no room for the copy, the app says so and asks before you close the tab. Save waits for a pattern that's still updating, so the file always holds what the settings say.
 
 ## Features
 
@@ -83,7 +83,7 @@ Any closed outline in an SVG can be the sheet: a logo, a lamp shade, a pill-shap
 
 | What | How it works |
 | --- | --- |
-| What's read | Paths, rectangles (rounded too), circles, ellipses and polygons, with their transforms. Curves are flattened to within 0.02 mm, or 1/20,000 of the drawing's size when that's finer (0.002 mm for a 40 mm drawing), and keep their leftmost, rightmost, top and bottom points, so the size comes out exact and a small drawing stays smooth when it's made bigger. Points are kept to 0.1 µm. Open lines are left out, and the app says how many. |
+| What's read | Paths, rectangles (rounded too), circles, ellipses and polygons, with their transforms. Curves are flattened to within 0.02 mm, or 1/20,000 of the drawing's size when that's finer (0.002 mm for a 40 mm drawing), and keep their leftmost, rightmost, top and bottom points, so the size comes out exact and a small drawing stays smooth when it's made bigger. Points are kept to 0.1 µm. Open lines become the design's veins (see Imported, under Veins). |
 | Holes | Outlines inside other outlines are holes, the way laser software reads nested cut lines. Overlapping outlines cancel where they overlap. |
 | Separate pieces | Every piece gets its share of cells, such as each letter of a logo. Even placement grows outwards from its points, so it starts again in any piece it can't reach. A border shrinks every piece, so thin letters can disappear; use a small or zero border for lettering. If the border leaves nothing, the status and the Sheet tab say so. |
 | Pictures | When Illustrator can't write a shape's look as SVG (a freeform gradient, a mesh or an effect), it saves a picture of the shape trimmed by a clipping mask. A file like that, with no closed outlines of its own, gives the mask's outline instead, placed where the mask is used, and the app says so. A picture with no mask can't be used; the app says how to fix it in Illustrator. |
@@ -242,9 +242,9 @@ Exports and Save use the system save dialog where the browser has one, and downl
 | R | Relax |
 | P | Auto-relax on or off |
 | V, A, E, H, M | Move, Add, Erase, Pan and Move picture tools |
-| Space + drag | Pan with any tool |
+| Space + drag | Pan with any tool, also right after clicking a button |
 | Alt-click, Shift-click | Add a cell, erase a cell |
-| Scroll, pinch | Zoom |
+| Scroll, pinch | Zoom. Pinching with Add or Erase chosen changes no cells |
 | +, −, F | Zoom in, out, fit |
 | 1, 2, 3, 4 | Sites, edges or holes, Delaunay, picture |
 | ⌘Z, ⇧⌘Z | Undo, redo |
@@ -252,7 +252,7 @@ Exports and Save use the system save dialog where the browser has one, and downl
 | Esc | Close a dialog, leave a number box, clear a pinned Ready to cut? row, or go back to Move |
 | ? | Shortcuts and quick start |
 
-On Windows and Linux, use Ctrl for ⌘. Space pans, as in most design tools, rather than running the main action.
+On Windows and Linux, use Ctrl for ⌘. Space pans, as in most design tools, rather than running the main action. On a button you've reached with Tab, it presses the button.
 
 ## How it works
 
@@ -279,8 +279,8 @@ Measured on an Apple-silicon Mac, in the app (Chrome, Code tab preview, 1280 × 
 | Make points, Even, in the worker (Node) | 4 ms | 26 ms | 180 ms |
 | One relaxation step (Node) | under 1 ms | 3 ms | 12 ms |
 | Rebuild holes and measurements (Node) | 2 ms | 11 ms | 55 ms |
-| One update while dragging a point (app, Holes) | 9 ms | 23 ms | 234 ms |
-| One update while dragging a point (app, Lines with Delaunay) | — | — | 78 ms |
+| One update while dragging a point (production build, headless Chrome, Holes with a 0.5 mm web) | 5 ms | 10 ms | 121 ms |
+| One update while dragging a point (production build, headless Chrome, Lines) | 4 ms | 5 ms | 16 ms |
 | Auto-relax speed (app, Holes) | 55 steps/s | 32 steps/s | 3.5 steps/s |
 | Auto-relax until settled (app) | 716 steps, 14 s (369 random points) | 1,130 steps, about 60 s (8× gradient) | not measured |
 | Imported shape, holes: rebuild (Node, 296 × 160 mm pill with a hole) | 6–9 ms | 12–16 ms | 81–95 ms (5,000 cells) |
@@ -346,7 +346,7 @@ Ready to cut?, measured in Node (best of 5) and in the app (production build, he
 
 While the design keeps changing, the check is redone at most every 250 ms, or every eight times its own time, and once more when the changes stop.
 
-Patterns up to a few thousand cells stay smooth. With Auto-relax on while you drag the Cells slider, it kept relaxing at 45 steps/s with nearly 3,900 cells (production build, headless Chrome). At 10,000 cells, editing by hand and auto-relaxing are slow; set the relax steps and press Relax instead.
+Patterns up to a few thousand cells stay smooth. With Auto-relax on while you drag the Cells slider, it kept relaxing at 45 steps/s with nearly 3,900 cells (production build, headless Chrome). At 10,000 holes, editing by hand and auto-relaxing are slow, as every change rebuilds all the holes in 0.06 to 0.16 s; set the relax steps and press Relax instead, or work in Lines and switch to Holes at the end.
 
 - Up to 10,000 cells can be typed; spacing-driven placements stop at 20,000 points.
 - PNG export is limited to 16,384 px a side and 120 megapixels, which browsers can draw. Use SVG for larger work.
@@ -354,7 +354,8 @@ Patterns up to a few thousand cells stay smooth. With Auto-relax on while you dr
 - Ready to cut? measures a concave hole's width across its convex outline, so it can miss a narrow neck in a hole clipped by an imported outline or a vein. A vein's width is the vein's own; where veins merge, the strip is wider than either.
 - Ready to cut? can't see your laser software's settings: if it offsets cuts for the kerf, set Kerf to 0.
 - Ready to cut? looks for webs as wide as the smallest web, so a smallest web far above the cell size (1 typed with the sheet in inches is 25.4 mm) makes it slow on big designs, about half a second at 10,000 holes, and its count then includes holes that aren't neighbours.
-- The live design is kept in the browser's local storage; clearing site data removes it. Save a project file to keep work. A density picture adds about 260 kB to it.
+- The live design is kept in the browser's storage, about 5 MB shared by every app on the same address; clearing site data removes it. Save a project file to keep work. A density picture adds about 260 kB to it.
+- Points are saved to 1 µm, so a cut file from a reopened design can differ from the first one by up to 0.04 mm, well under a laser's kerf.
 - Leaf veins come from a fixed set of targets for each setting, so Shuffle changes the cells but not the veins.
 - A field that turns within a few cells' length can't be followed by cells that size: they stay round there, and the hint says how much of the sheet follows. Relaxing with a field is two to five times slower than with one direction.
 - Photoshop files, PDFs and camera raw files can't be used as pictures; export a JPG or PNG. JPEG XL opens only where the browser reads it.
