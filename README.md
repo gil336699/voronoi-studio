@@ -25,7 +25,7 @@ To build static files you can host anywhere, run `npm run build`. The site is wr
 
 ## Publish
 
-Each push to `main` builds the app and publishes it to GitHub Pages through `.github/workflows/pages.yml`. The site is live about a minute later. The build uses relative paths, so `dist/` also works on any other static host, in a subfolder, or on a custom domain.
+Each push to `main` runs lint and the tests, then builds the app and publishes it to GitHub Pages through `.github/workflows/pages.yml`. The site is live a few minutes later. If a check fails, the live site stays as it was. The build uses relative paths, so `dist/` also works on any other static host, in a subfolder, or on a custom domain.
 
 ## Layout
 
@@ -385,7 +385,7 @@ src/
   *.test.ts            tests sit next to the code they test
 test-fixtures/         sample projects (one that leaves no hole, for the cut-file rule) and SVG shapes the tests open
 local/                 QA probes and scratch files, not committed
-.github/workflows/     ci.yml (lint, test, build) and pages.yml (publish)
+.github/workflows/     ci.yml (lint, test, build) and pages.yml (lint, test, build, publish)
 ```
 
 ## License
