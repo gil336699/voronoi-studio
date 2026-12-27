@@ -10,7 +10,9 @@ export function QuickStart({ onClose }: { onClose: () => void }) {
       <li><b>Pattern:</b> set the cell count and placement, then drag, add or erase cells on the sheet.</li>
       <li><b>Style</b> and <b>File:</b> choose Lines or Holes, then export a laser SVG or DXF at real size.</li>
     </ol>
-    <p>Hover over any control to see what it does.</p>
+    {/* Tips need a pointer that can hover, so a touch screen gets what its fingers do instead. */}
+    <p className="with-hover">Hover over any control to see what it does.</p>
+    <p className="with-touch">On the sheet, one finger uses the current tool, and two fingers pan and zoom.</p>
     <button type="button" className="primary" data-tip="Hide this guide. Reopen it from the ? button." onClick={onClose}>Got it</button>
   </section>
 }

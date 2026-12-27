@@ -88,13 +88,22 @@ async function svgSource(file: File): Promise<Source> {
   return source
 }
 
+// The HEIC and TIFF readers are files of their own, fetched the first time they're needed. That fails without a connection,
+// and in a tab left open since before an update, whose files are gone from the site. (Before 1.15.1 the picture got the
+// blame: "It may be damaged".) A reload fixes the second, and brings the design back.
+export async function loadReader<T>(name: string, load: () => Promise<T>): Promise<T> {
+  try { return await load() } catch {
+    throw new PictureError(`The app couldn’t load its ${name} reader. Check your connection, or reload the page: your design comes back.`)
+  }
+}
+
 async function heicSource(file: File): Promise<Source> {
-  const { heicTo } = await import('heic-to')
+  const { heicTo } = await loadReader('HEIC', () => import('heic-to'))
   return bitmap(await heicTo({ blob: file, type: 'bitmap' }))
 }
 
 async function tiffSource(file: File): Promise<Source> {
-  const [{ default: UTIF }, pako] = await Promise.all([import('utif2'), import('pako')])
+  const [{ default: UTIF }, pako] = await loadReader('TIFF', () => Promise.all([import('utif2'), import('pako')]))
   // UTIF finds its inflater on the global object when it isn't loaded by require().
   ;(globalThis as unknown as { pako: unknown }).pako = pako
   const buffer = await file.arrayBuffer()
@@ -124,7 +133,7 @@ async function decode(file: File, kind: PictureKind): Promise<Source> {
     if (error instanceof PictureError) throw error
     throw new PictureError(UNREADABLE(file.name))
   }
-  if (kind === 'jxl') throw new PictureError(`${file.name} is a JPEG XL picture, which this browser can’t open. Save it as JPG or PNG first, or use Safari.`)
+  if (kind === 'jxl') throw new PictureError(`${file.name} is a JPEG XL picture, which this browser can’t open. Save it as JPG or PNG first, or use a newer browser (Chrome 155, Firefox 158 or Safari 17).`)
   throw new PictureError(UNREADABLE(file.name))
 }
 

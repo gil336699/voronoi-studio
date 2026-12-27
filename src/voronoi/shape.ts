@@ -18,7 +18,7 @@ export type CustomShape = {
 export class ShapeError extends Error {}
 
 const PRECISION = 4 // Clipper rounds to 0.1 µm
-const ARC_TOLERANCE = 0.005 // mm: how far round offsets may stray from a true arc
+export const ARC_TOLERANCE = 0.005 // mm: how far round offsets may stray from a true arc
 export const MAX_SHAPE_POINTS = 20_000
 
 const toPath = (poly: Polygon): PathD => poly.map(([x, y]) => ({ x, y }))
@@ -237,6 +237,19 @@ export class ShapeIndex {
         }
       }
     }
+  }
+
+  // Whether a straight piece runs along the outline: both ends and its middle are within d of it.
+  follows([ax, ay, bx, by]: Segment, d: number): boolean {
+    return [[ax, ay], [(ax + bx) / 2, (ay + by) / 2], [bx, by]].every(([x, y]) => {
+      let on = false
+      this.near([x - d, y - d, x + d, y + d], e => {
+        const ex = this.ex1[e] - this.ex0[e], ey = this.ey1[e] - this.ey0[e], len2 = ex * ex + ey * ey
+        const t = len2 > 0 ? Math.min(1, Math.max(0, ((x - this.ex0[e]) * ex + (y - this.ey0[e]) * ey) / len2)) : 0
+        if (Math.hypot(this.ex0[e] + ex * t - x, this.ey0[e] + ey * t - y) <= d) { on = true; return true }
+      })
+      return on
+    })
   }
 
   // Whether any outline edge enters the box.

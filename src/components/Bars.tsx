@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
+import { cutLength } from '../lib/cutPaths'
 import type { Settings } from '../lib/settings'
 import { formatLength, formatLong, formatSmall } from '../lib/units'
-import type { Metrics } from '../voronoi/pattern'
+import type { Geometry } from '../voronoi/pattern'
 import { Button } from './Controls'
 import { Icon, type IconName } from './Icon'
 import type { Tool } from './Stage'
@@ -80,7 +81,8 @@ export function Dock({ relaxSteps, auto, busy, canRelax, onGenerate, onRelax, on
   </div>
 }
 
-export function Inspector({ m, s, count }: { m: Metrics; s: Settings; count: number }) {
+export function Inspector({ g, s, count }: { g: Geometry; s: Settings; count: number }) {
+  const m = g.metrics
   const L = (mm: number) => formatSmall(mm, s.units, s.dpi)
   const holes = s.cellStyle === 'holes'
   const rows: [string, string, string][] = [
@@ -90,11 +92,11 @@ export function Inspector({ m, s, count }: { m: Metrics; s: Settings; count: num
     ...(holes ? [['Holes', `${m.holes.toLocaleString()}${m.dropped ? ` · ${m.dropped.toLocaleString()} left solid` : ''}`,
       'Holes cut out. Cells smaller than the smallest hole, or closed by the web, are left solid.'] as [string, string, string]] : []),
     ['Average cell', `${L(m.meanSize)} across`, 'Diameter of a circle with the average cell area.'],
-    ['Evenness', `${(m.evenness * 100).toFixed(1)} %`, 'Spread of cell areas (coefficient of variation). 0 % means every cell is the same size; random points are about 50 %.'],
+    ['Size variation', `${(m.evenness * 100).toFixed(1)} %`, 'How much the cell areas differ (coefficient of variation). 0 % means every cell is the same size; random points give about 53 % before relaxing.'],
     holes
       ? ['Narrowest hole', m.holes ? L(m.narrowest) : '—', 'The smallest width across any hole. Check it against your laser kerf or end mill.']
       : ['Shortest edge', L(m.shortestEdge), 'Very short edges make tiny slivers and corners. Relaxing lengthens them.'],
-    ['Cut length', formatLong(m.cutLength, s.units), 'Total length of every cut line, including the sheet outline, to estimate laser or plotter time.'],
+    ['Cut length', formatLong(cutLength(g, s), s.units), 'Total length of every cut in the Laser SVG and DXF, to estimate laser or plotter time. Sites and Delaunay lines aren’t counted.'],
   ]
   return <section className="measurements" aria-labelledby="measure-title">
     <h2 id="measure-title">Measurements</h2>

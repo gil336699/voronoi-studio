@@ -2,7 +2,7 @@ import { inflateSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { planChange } from './changes'
 import { cutDxf } from './dxfExport'
-import { pictureKind } from './pictureFile'
+import { loadReader, pictureKind, PictureError } from './pictureFile'
 import { grayPng } from './pictureLayer'
 import { parseProject, serializeProject, VERSION } from './project'
 import { DEFAULTS, sanitizeSettings, seedSettings, type Settings } from './settings'
@@ -23,6 +23,13 @@ const bytes = (...values: (number | string)[]) => {
 }
 
 describe('density pictures', () => {
+  it('blames the connection, not the picture, when a reader can’t load', async () => {
+    const gone = loadReader('HEIC', () => Promise.reject(new TypeError('Failed to fetch dynamically imported module')))
+    await expect(gone).rejects.toThrow(PictureError)
+    await expect(gone).rejects.toThrow(/HEIC reader.*reload/)
+    expect(await loadReader('TIFF', () => Promise.resolve(7))).toBe(7)
+  })
+
   it('saves the picture in the project file and opens it again', () => {
     const settings = withPicture({ pictureFit: 'fill', pictureContrast: 35, pictureSoftness: 2.5, pictureInvert: true, pictureScale: 75, pictureX: 14.5, pictureY: -6 })
     const points = seedPoints(seedSettings(settings), patternRegion(settings)).points

@@ -37,5 +37,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     exclude: ['node_modules/**', 'dist/**', 'local/**'],
+    // The slowest take 5 s on their own, right at Vitest's usual limit, and longer on a busy machine.
+    testTimeout: 30_000,
   },
 })

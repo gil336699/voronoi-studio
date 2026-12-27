@@ -1,5 +1,20 @@
 # Voronoi Studio Changelog
 
+## 1.15.1 2026-12-27
+
+A round of checks on the whole app: what came before a setting, every pair of settings, covered buttons, the browser itself, Safari's engine and a simulated iPhone, long sessions, and the files opened in Illustrator.
+
+- **No more slivers of web inside a cell.** A cell with a narrow waist becomes two holes, and nothing kept those two apart: where 1 or 2 mm of web was asked for, as little as 0.005 mm could be left. It happened with veins and with a stretch that follows a field, in about one hole in 2,000. The smaller hole is now cut back until a full web is left. Every other hole stays exactly as it was.
+- **Every region between veins gets a cell.** In about one design in five with many veins, a region big enough for a cell was left empty, which showed as a solid patch in Holes. The number of cells stays the same.
+- **Cut length is what the files hold.** With veins and no border it was up to 30 % too low; with the outline or the edges switched off it was too high. It's now added up from the same lines the cut files get.
+- **Veins that run out to the sheet edge aren't cut twice there.** With no border, a laser went over the ends of the veins again along the edge.
+- **Your own border and cells come back with a preset.** A 200 mm tile chosen after a small imported shape kept the shape's 1.5 mm border and 40 cells, with nothing to say so.
+- The **Use 300 cells** button is still there after a reload, and in a saved project.
+- **PNGs open at real size.** The file now says its pixels per inch. Before, a 200 mm sheet at 300 pixels per inch could open more than four times too big in other programs.
+- An iPhone or TIFF picture opened in a tab left open since before an update, or without a connection, was called damaged. The message now says to reload the page.
+- Wording: **Evenness** is now **Size variation**, since 0 % means every cell is the same size. The quick start no longer tells you to hover on a touch screen. The tips for the smallest web, the corner radius and the sheet outline say more exactly what shops, end mills and laser software need, and the DXF tip says which units to choose (Illustrator reads an inch DXF as millimetres unless you tell it).
+- Designs without these problems come out exactly as before, and as fast: 123 of 128 test designs are the same to the last byte, and the other 5 are ones these fixes are about. All 40 older project files tried give the same cut files. There are 214 tests, 17 of them new.
+
 ## 1.15.0 2026-12-25
 
 - **Small shapes get cells you can cut.** Importing a small SVG shape now lowers the number of cells when they'd be too small for your material. Before, a 30 × 8.6 mm wing got 300 cells, every one under 1 mm wide. Now it gets 40, a 20 mm ring gets 50, and the File tab says "Ready to cut" for both. It works from your smallest web, or in Holes style from the web and the smallest hole, and picks a round number.

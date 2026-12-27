@@ -3,17 +3,18 @@
 // Each line appears once. Marks come first, then holes, then the outer outline, so parts don't drop out of
 // the sheet before their holes are cut. A custom sheet's own holes count as inner cuts; they follow
 // "Include the sheet outline", like the outside edge.
-import type { Segment, Vec } from '../voronoi/geometry'
+import { segmentLength, type Polygon, type Segment, type Vec } from '../voronoi/geometry'
 import type { Outline } from '../voronoi/holes'
 import type { Geometry } from '../voronoi/pattern'
-import { splitHoles, type Region } from '../voronoi/region'
-import { boxOf } from '../voronoi/shape'
+import { regionPerimeter, regionRings, splitHoles, type Region } from '../voronoi/region'
+import { boxOf, shapeIndex } from '../voronoi/shape'
 import type { Settings } from './settings'
 import { siteRadius } from './style'
 
 export type CutSettings = Pick<Settings, 'cellStyle' | 'border' | 'sheetOutline' | 'showEdges' | 'showSites' | 'showDelaunay'>
 export type CutPaths = {
   lines: Segment[]; outlines: Outline[]; inner: Region[]; outer: Region[]
+  open: Polygon[] // veins' sides that run out to the sheet edge: lines with two ends, cut with the inner cuts
   // Marks, each on its own layer and colour, so laser software can score, engrave or skip them.
   delaunay: Segment[]
   sites: { points: Float64Array; r: number } | null
@@ -41,22 +42,69 @@ export function tidyOutline({ points, bulges }: Outline, min = MIN_PIECE): Outli
 }
 const tidy = (outlines: Outline[]) => outlines.map(o => tidyOutline(o)).filter((o): o is Outline => o !== null)
 
-export function cutPaths(g: Geometry, points: Float64Array, s: CutSettings): CutPaths {
+// The outlines a cut file holds besides the cells' own lines or holes.
+function cutOutlines(g: Geometry, s: CutSettings): Pick<CutPaths, 'inner' | 'outer' | 'open'> {
   const sheet = splitHoles(g.sheet)
   const outer = s.sheetOutline ? [sheet.outer] : []
   const sheetHoles = s.sheetOutline && sheet.holes ? [sheet.holes] : []
-  const delaunay = s.showDelaunay ? cuttable(g.delaunay) : []
-  const sites = s.showSites && points.length ? { points, r: siteRadius(g.region, points.length / 2) } : null
-  const marks = { delaunay, sites }
-  if (!s.showEdges) return { lines: [], outlines: [], inner: sheetHoles, outer, ...marks }
-  if (s.cellStyle === 'holes') return { lines: [], outlines: tidy(g.holes.map(h => h.outline)), inner: sheetHoles, outer, ...marks }
+  if (!s.showEdges || s.cellStyle === 'holes') return { inner: sheetHoles, outer, open: [] }
   // The pattern's outline is its own cut when a border separates it from the sheet edge.
-  // With veins, the veins' outline is cut too: it's part of the pattern's outline, and on its own when the
-  // pattern reaches the sheet edge.
-  const veins: Region[] = g.veins.length && !(s.border > 1e-9 || !s.sheetOutline)
-    ? [(() => { const [x0, y0, x1, y1] = boxOf(g.veins); return { shape: 'custom' as const, x0, y0, x1, y1, rings: g.veins } })()] : []
-  const inner = s.border > 1e-9 || !s.sheetOutline ? [g.region] : veins
-  return { lines: cuttable(g.edges.internal), outlines: [], inner: [...inner, ...sheetHoles], outer, ...marks }
+  if (s.border > 1e-9 || !s.sheetOutline) return { inner: [g.region, ...sheetHoles], outer, open: [] }
+  // Without one the sheet's outline is that cut, which leaves the veins' sides.
+  const { closed, open } = veinSides(g)
+  const [x0, y0, x1, y1] = boxOf(closed)
+  return { inner: [...(closed.length ? [{ shape: 'custom' as const, x0, y0, x1, y1, rings: closed }] : []), ...sheetHoles], outer, open }
+}
+
+// The veins' outline without the parts along the sheet edge, which the sheet's outline already cuts: a vein that reaches
+// the edge ends there, and before 1.15.1 its end was cut twice. Kept for each set of veins, as relaxing asks again.
+const sides = new WeakMap<Polygon[], { closed: Polygon[]; open: Polygon[] }>()
+function veinSides(g: Geometry): { closed: Polygon[]; open: Polygon[] } {
+  let out = sides.get(g.veins)
+  if (out) return out
+  out = { closed: [], open: [] }
+  const edge = shapeIndex(regionRings(g.sheet))
+  for (const ring of g.veins) {
+    const n = ring.length, next = (i: number) => ring[(i + 1) % n]
+    const shared = ring.map((p, i) => edge.follows([...p, ...next(i)], EDGE_NEAR))
+    if (!shared.includes(true)) { out.closed.push(ring); continue }
+    // Go round from the end of a shared piece, so no side starts half way along.
+    const start = shared.findIndex((on, i) => on && !shared[(i + 1) % n]) + 1
+    let line: Polygon = []
+    for (let k = 0; k < n; k++) {
+      const i = (start + k) % n
+      if (shared[i]) { if (line.length) out.open.push(line); line = []; continue }
+      if (!line.length) line.push(ring[i])
+      line.push(next(i))
+    }
+    if (line.length) out.open.push(line)
+  }
+  sides.set(g.veins, out)
+  return out
+}
+const EDGE_NEAR = 0.002 // mm: clipping rounds the veins' ends to 0.1 µm of the edge
+
+export function cutPaths(g: Geometry, points: Float64Array, s: CutSettings): CutPaths {
+  const holes = s.showEdges && s.cellStyle === 'holes', lines = s.showEdges && !holes
+  return {
+    ...cutOutlines(g, s),
+    lines: lines ? cuttable(g.edges.internal) : [],
+    outlines: holes ? tidy(g.holes.map(h => h.outline)) : [],
+    delaunay: s.showDelaunay ? cuttable(g.delaunay) : [],
+    sites: s.showSites && points.length ? { points, r: siteRadius(g.region, points.length / 2) } : null,
+  }
+}
+
+// How far a cutter travels while cutting a cut file, in mm. Marks aren't counted. It adds up the same outlines the file
+// gets (before 1.15.1 it had its own rules, and was as much as a third short with veins and no border).
+export function cutLength(g: Geometry, s: CutSettings): number {
+  const { inner, outer, open } = cutOutlines(g, s)
+  let sum = [...inner, ...outer].reduce((n, r) => n + regionPerimeter(r), 0)
+  for (const line of open) for (let i = 1; i < line.length; i++) sum += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1])
+  if (!s.showEdges) return sum
+  if (s.cellStyle === 'holes') for (const h of g.holes) sum += h.length
+  else for (const e of g.edges.internal) sum += segmentLength(e)
+  return sum
 }
 
 // The parts a cut file will hold, in plain words, for the File tab. Empty when there's nothing to cut.

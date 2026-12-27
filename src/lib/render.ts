@@ -7,6 +7,7 @@ import { boxCorners, type PictureBox } from '../voronoi/picture'
 import { regionCenter, regionHeight, regionWidth, type Region } from '../voronoi/region'
 import { PICTURE_OPACITY, pictureCanvas, shownPicture } from './pictureLayer'
 import type { Marks } from './preflight'
+import { withPrintSize } from './pngSize'
 import { DELAUNAY_COLOR, SITE_COLOR, siteRadius, widthBuckets } from './style'
 import type { Settings } from './settings'
 
@@ -218,13 +219,13 @@ function drawHover(ctx: CanvasRenderingContext2D, g: Geometry, points: Float64Ar
   ctx.lineWidth = 2 * px; ctx.strokeStyle = ERASE; ctx.stroke()
 }
 
-// Largest PNG the app will try. Browsers fail above roughly 16k pixels a side or a few hundred megapixels.
+// Largest PNG the app makes: plenty for print, and well inside what desktop browsers can draw.
 export const PNG_MAX_SIDE = 16_384
 export const PNG_MAX_PIXELS = 120_000_000
 
 export function pngProblem(width: number, height: number): string | null {
-  if (width > PNG_MAX_SIDE || height > PNG_MAX_SIDE) return `That PNG would be ${width.toLocaleString()} × ${height.toLocaleString()} px, over the ${PNG_MAX_SIDE.toLocaleString()} px a side browsers can draw. Lower the pixels per inch on the Sheet tab, or export SVG.`
-  if (width * height > PNG_MAX_PIXELS) return `That PNG would be ${Math.round((width * height) / 1e6)} megapixels, more than browsers can draw. Lower the pixels per inch on the Sheet tab, or export SVG.`
+  if (width > PNG_MAX_SIDE || height > PNG_MAX_SIDE) return `That PNG would be ${width.toLocaleString()} × ${height.toLocaleString()} px, over the ${PNG_MAX_SIDE.toLocaleString()} px a side this app can export. Lower the pixels per inch on the Sheet tab, or export SVG.`
+  if (width * height > PNG_MAX_PIXELS) return `That PNG would be ${Math.round((width * height) / 1e6)} megapixels, over the ${PNG_MAX_PIXELS / 1e6} this app can export. Lower the pixels per inch on the Sheet tab, or export SVG.`
   return null
 }
 
@@ -234,5 +235,5 @@ export function renderPng(g: Geometry, points: Float64Array, s: Settings, width:
   const ctx = canvas.getContext('2d')
   if (!ctx) return Promise.resolve(null)
   drawDesign(ctx, g, points, s, { scale: width / s.width, ox: 0, oy: 0, dpr: 1, preview: false, transparent: s.transparentPng })
-  return new Promise(resolve => canvas.toBlob(blob => resolve(blob), 'image/png'))
+  return new Promise<Blob | null>(resolve => canvas.toBlob(blob => resolve(blob), 'image/png')).then(blob => blob && withPrintSize(blob, s.dpi))
 }

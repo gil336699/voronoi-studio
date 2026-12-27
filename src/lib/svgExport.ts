@@ -112,11 +112,12 @@ export function laserSvg(g: Geometry, points: Float64Array, s: Settings): string
     for (let i = 0; i < p.length; i += 2) svg += `<circle cx="${num(p[i])}" cy="${num(p[i + 1])}" r="${num(r)}"/>\n`
     svg += `</g>\n`
   }
-  if (cut.outlines.length || cut.lines.length || cut.inner.length) {
+  if (cut.outlines.length || cut.lines.length || cut.inner.length || cut.open.length) {
     svg += `<g id="cut-inner" ${style}>\n`
     for (const outline of cut.outlines) svg += `<path d="${outlinePath(outline)}"/>\n`
     if (cut.lines.length) svg += `<path d="${segmentsPath(cut.lines)}"/>\n`
     for (const r of cut.inner) svg += `${regionElement(r, '')}\n`
+    if (cut.open.length) svg += `<path d="${cut.open.map(line => `M${line.map(([x, y]) => `${num(x)} ${num(y)}`).join('L')}`).join('')}"/>\n`
     svg += `</g>\n`
   }
   if (cut.outer.length) svg += `<g id="cut-outer" ${style}>${cut.outer.map(r => regionElement(r, '')).join('')}</g>\n`

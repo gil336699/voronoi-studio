@@ -8,12 +8,22 @@ import type { Settings } from './settings'
 // when theirs does. more: they asked for more cells than suit a shape, so the shapes after it keep their number too.
 export type Fitted = { shape: CustomShape; border: { from: number; to: number }; cells: { from: number; to: number }; more: boolean }
 
+// A number lowered for a shape and not changed since isn't the user's choice, so what comes after it starts from their own.
+const unlowered = (value: number, lowered?: { from: number; to: number }) => (lowered && value === lowered.to ? lowered.from : value)
+
+// The user's own border and count, for a sheet size picked from the presets once the lowered ones no longer fit the sheet.
+// (In 1.15.0, a 200 mm tile picked after a 30 mm wing kept the wing's 1.5 mm border and 40 cells, with nothing to say
+// so.) Turned into a rectangle, the wing's sheet is still as small, so the lowered ones stay until its size changes.
+export function ownNumbers(fitted: Fitted | null, s: Settings): Pick<Settings, 'border' | 'count'> {
+  const { border, count } = s
+  const onIt = fitted && s.customShape === fitted.shape && (s.shape === 'custom' || (s.width === fitted.shape.width && s.height === fitted.shape.height))
+  return onIt ? { border: unlowered(border, fitted.border), count: unlowered(count, fitted.cells) } : { border, count }
+}
+
 export function fitShape(shape: CustomShape, now: Settings, before: Fitted | null, veins: Partial<Settings> = {}): { patch: Partial<Settings>; fitted: Fitted } {
   const last = before && now.customShape === before.shape ? before : null
-  // A number lowered for the last shape and not changed since isn't the user's choice, so this shape starts from their own
-  // again. (In 1.14.0 a large shape imported after a small one kept the small one's border.)
-  const own = (value: number, lowered?: { from: number; to: number }) => (lowered && value === lowered.to ? lowered.from : value)
-  const border = own(now.border, last?.border), cells = own(now.count, last?.cells)
+  // In 1.14.0 a large shape imported after a small one kept the small one's border.
+  const border = unlowered(now.border, last?.border), cells = unlowered(now.count, last?.cells)
   const more = last ? (last.cells.to < last.cells.from ? now.count > last.cells.to : last.more) : false
   const fits = borderFor(shape, border, now.units, now.dpi)
   const patch: Partial<Settings> = { shape: 'custom', customShape: shape, width: shape.width, height: shape.height, border: fits, count: cells, ...veins }

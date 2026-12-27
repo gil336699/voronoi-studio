@@ -43,7 +43,7 @@ export const FilePanel = memo(function FilePanel({ s, change, unsaved, storageFu
         tip="The width your laser burns away along each cut, about 0.1 to 0.3 mm on most lasers. Webs no wider than this burn through."
         onChange={kerf => change({ kerf }, 'kerf')} />
       <LengthField label="Smallest web" mm={s.smallestWeb} min={RANGES.smallestWeb[0]} max={RANGES.smallestWeb[1]} {...len}
-        tip="The thinnest strip of your material that survives between two cuts, as drawn, without charring or snapping. About 1 mm for 3 mm plywood."
+        tip="The thinnest strip of your material that survives between two cuts, as drawn, without charring or snapping. At least 1 mm for 3 mm plywood; some shops ask for as much as the sheet is thick."
         onChange={smallestWeb => change({ smallestWeb }, 'smallestWeb')} />
       <LengthField label="Smallest feature" mm={s.smallestFeature} min={RANGES.smallestFeature[0]} max={RANGES.smallestFeature[1]} {...len}
         tip="The smallest hole or detail your laser cuts cleanly. Smaller holes and shorter cuts are listed below."
@@ -70,11 +70,11 @@ export const FilePanel = memo(function FilePanel({ s, change, unsaved, storageFu
     <Section title="For cutting">
       <div className="button-row">
         <Button tip={`Hairline paths in ${fileUnits} at real size for LightBurn, Glowforge and other laser software: cuts in red, holes first, with sites and Delaunay lines in their own colours if shown.`} unavailable={working || nothing} onClick={() => onExport('laser')}>Laser SVG</Button>
-        <Button tip={`AutoCAD R12 DXF in ${fileUnits}, with rounded corners as true arcs and sites and Delaunay lines on their own layers if shown, for Fusion, Illustrator, VCarve and CAM.`} unavailable={working || nothing} onClick={() => onExport('dxf')}>DXF</Button>
+        <Button tip={`AutoCAD R12 DXF in ${fileUnits}, with rounded corners as true arcs and sites and Delaunay lines on their own layers if shown, for Fusion, Illustrator, VCarve and CAM. If your software asks for units, choose ${fileUnits}${s.units === 'in' ? '; Illustrator counts them as millimetres unless you do' : ''}.`} unavailable={working || nothing} onClick={() => onExport('dxf')}>DXF</Button>
       </div>
       <SwitchField label="Include the sheet outline" checked={s.sheetOutline}
-        tip="Add the sheet's edge as the outer cut, on its own layer after the inner cuts." onChange={sheetOutline => change({ sheetOutline }, 'sheetOutline')} />
-      <p className="hint">{nothing || <>Cut files hold what the view shows: {listWords(contents)}, each line once. Layers: {listWords(layers)}.</>}</p>
+        tip="Add the sheet's edge as the outer cut, after the inner cuts. In a DXF it has a layer of its own; in a Laser SVG it's red like the other cuts, so tell your laser software to cut inner shapes first." onChange={sheetOutline => change({ sheetOutline }, 'sheetOutline')} />
+      <p className="hint">{nothing || <>Cut files hold what the view shows: {listWords(contents)}, each line once. DXF layers: {listWords(layers)}.</>}</p>
     </Section>
 
     <Section title="For artwork">

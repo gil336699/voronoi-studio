@@ -22,7 +22,7 @@ export const StylePanel = memo(function StylePanel({ s, change, holes, dropped }
         <LengthField label="Web width" mm={s.web} min={RANGES.web[0]} max={RANGES.web[1]} {...len}
           tip="Width of the material left between neighbouring holes." onChange={web => change({ web }, 'web')} />
         <LengthField label="Corner radius" mm={s.cornerRadius} min={RANGES.cornerRadius[0]} max={RANGES.cornerRadius[1]} {...len}
-          tip="Rounds the corners of each hole. Small holes get the largest radius that fits. Match your end mill radius for CNC." onChange={cornerRadius => change({ cornerRadius }, 'cornerRadius')} />
+          tip="Rounds the corners of each hole. For CNC, use your end mill's radius or a little more. Small holes get the largest radius that fits, which can be tighter than your end mill." onChange={cornerRadius => change({ cornerRadius }, 'cornerRadius')} />
         <LengthField label="Smallest hole" mm={s.minHole} min={RANGES.minHole[0]} max={RANGES.minHole[1]} {...len}
           tip="Holes narrower than this are left solid, so tiny slivers don't burn or break." onChange={minHole => change({ minHole }, 'minHole')} />
         {holes === 0 && dropped > 0

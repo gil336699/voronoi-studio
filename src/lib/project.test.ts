@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { buildGeometry } from '../voronoi/pattern'
+import { cutLength } from './cutPaths'
 import { emptyHistory, record, redo, undo } from './history'
 import { matchPreset, presetSize, SHEET_PRESETS } from './presets'
 import { parseProject, ProjectError, serializeProject } from './project'
@@ -16,8 +17,8 @@ describe('project files', () => {
     expect(back.handEdited).toBe(true)
     expect(Array.from(back.points)).toEqual([10.123, 20, 150.5, 30.25, 90, 180])
     // Reopening gives the same diagram as before saving, to a micrometre.
-    const a = buildGeometry(points, settings).metrics, b = buildGeometry(back.points, settings).metrics
-    expect(b.cutLength).toBeCloseTo(a.cutLength, 1)
+    const a = buildGeometry(points, settings), b = buildGeometry(back.points, settings)
+    expect(cutLength(b, settings)).toBeCloseTo(cutLength(a, settings), 1)
   })
 
   it('opens the version 1 fixture, filling in missing settings', () => {

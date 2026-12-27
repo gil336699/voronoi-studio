@@ -3,7 +3,7 @@
 import { buildDiagram, cellArea, cellCentroid, delaunayEdges, type Cells } from './diagram'
 import { segmentLength, type Segment } from './geometry'
 import { makeHoles, type Hole } from './holes'
-import { insetRegion, regionPerimeter, sheetRegion, type Region, type Shape } from './region'
+import { insetRegion, sheetRegion, type Region, type Shape } from './region'
 import type { CustomShape } from './shape'
 import type { Polygon } from './geometry'
 import { veinedRegion, type VeinStart, type VeinStyle } from './veins'
@@ -30,7 +30,6 @@ export type Metrics = {
   evenness: number // coefficient of variation of cell areas, 0–1
   narrowest: number // narrowest kept hole, mm (holes style)
   shortestEdge: number // shortest inner edge, mm (lines style)
-  cutLength: number // all cut lines including the sheet outline, mm
 }
 export type Geometry = {
   sheet: Region
@@ -91,7 +90,7 @@ export function buildGeometry(points: Float64Array, s: PatternSettings): Geometr
     })
   }
   const delaunay = s.showDelaunay ? delaunayEdges(points, region, stretch) : []
-  return { sheet, region, cells, edges, holes, delaunay, veins: region.veins ?? [], metrics: measure(cells, edges, holes, dropped, sheet, region, s) }
+  return { sheet, region, cells, edges, holes, delaunay, veins: region.veins ?? [], metrics: measure(cells, edges, holes, dropped, s) }
 }
 
 // Each cell's wall share: (its size / the size of the larger cells) to the power `follow`, from 15 % to 100 %.
@@ -124,26 +123,22 @@ function edgeShares(edges: Segment[], cells: Cells, share: Float32Array): Float3
   })
 }
 
-function measure(cells: Cells, edges: Geometry['edges'], holes: Hole[], dropped: number, sheet: Region, region: Region, s: PatternSettings): Metrics {
+function measure(cells: Cells, edges: Geometry['edges'], holes: Hole[], dropped: number, s: PatternSettings): Metrics {
   const areas = cells.flatMap(cell => (cell ? [cellArea(cell)] : []))
   const mean = areas.length ? areas.reduce((a, b) => a + b, 0) / areas.length : 0
   const sd = areas.length ? Math.sqrt(areas.reduce((a, b) => a + (b - mean) ** 2, 0) / areas.length) : 0
-  let cutLength = regionPerimeter(sheet)
   let shortestEdge = 0, narrowest = 0
   if (s.cellStyle === 'holes') {
-    for (const hole of holes) cutLength += hole.length
     narrowest = holes.reduce((m, h) => Math.min(m, h.width), holes.length ? Infinity : 0)
   } else {
     let shortest = Infinity
-    for (const e of edges.internal) { const l = segmentLength(e); cutLength += l; shortest = Math.min(shortest, l) }
-    // The pattern's own outline is a cut too, unless it sits right on the sheet edge.
-    if (s.border > 1e-9) cutLength += regionPerimeter(region)
+    for (const e of edges.internal) shortest = Math.min(shortest, segmentLength(e))
     shortestEdge = Number.isFinite(shortest) ? shortest : 0
   }
   return {
     cells: areas.length, holes: holes.length, dropped,
     meanSize: 2 * Math.sqrt(mean / Math.PI),
     evenness: mean > 0 ? sd / mean : 0,
-    narrowest, shortestEdge, cutLength,
+    narrowest, shortestEdge,
   }
 }

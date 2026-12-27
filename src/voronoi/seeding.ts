@@ -1,9 +1,12 @@
 // Where the first points go. Four placements: random, even (Poisson-disk), hex grid and square grid.
 // All of them are seeded, so the same settings and seed give the same points.
 import { densityField, densityPeak, integrateDensity, type DensityField, type DensitySettings } from './density'
+import { partOf, regionParts } from './diagram'
+import { centroid, signedArea, type Vec } from './geometry'
 import { createRng, type Rng } from './random'
 import { clampToRegion, contains, regionArea, regionHeight, regionWidth, type Region } from './region'
 import { pointsToSheet, stretchFrame, toSheet, varyingField, workRegion, type Stretch } from './stretch'
+import { offset } from './shape'
 import { metricAt, metricDistance2, metricGrid, metricStep, type Sym } from './field'
 
 export type Placement = 'random' | 'even' | 'hex' | 'square'
@@ -31,9 +34,58 @@ export const MAX_POINTS = 20_000
 // Bridson's method fills about this share of the hexagonal-packing count, so it sets the starting spacing.
 const POISSON_FILL = 0.62
 
+export function seedPoints(settings: SeedSettings, region: Region): SeedResult {
+  const placed = placePoints(settings, region)
+  const parts = regionParts(region)
+  // The count is only a promise when it sets the number of points: a grid is fitted to it, and a spacing you choose sets
+  // the count itself, so those gain a point where the others move one.
+  const swap = settings.placement === 'random' || (settings.placement === 'even' && settings.autoSpacing)
+  return parts && placed.points.length ? { ...placed, points: fillParts(placed.points, parts, fieldOf(settings.density, region).at, swap) } : placed
+}
+
+// Veins split the pattern into regions, and points placed over all of them at once can miss a small one, which then had
+// no cell at all (one design in five with many veins, before 1.15.1). Each region that has room for a quarter of an
+// average cell gets a point, largest first, taken from the region with the most to spare so the count stays. With
+// fewer points than regions, some stay empty.
+function fillParts(points: Float64Array, parts: Region[], density: DensityField, swap: boolean): Float64Array {
+  const owner = Array.from(partOf(points, parts)), counts = parts.map(() => 0)
+  owner.forEach(p => counts[p]++)
+  if (counts.every(n => n > 0)) return points
+  const inside = parts.map(part => innermost(part))
+  const mass = parts.map((part, p) => regionArea(part) * density(...inside[p]))
+  const mean = mass.reduce((a, b) => a + b, 0) / owner.length
+  const xy = Array.from({ length: owner.length }, (_, i): Vec => [points[i * 2], points[i * 2 + 1]])
+  const empty = parts.map((_, p) => p).filter(p => !counts[p] && mass[p] >= mean / 4).sort((a, b) => mass[b] - mass[a])
+  for (const p of empty) {
+    if (!swap) {
+      if (owner.length >= MAX_POINTS) break
+      owner.push(p); xy.push(inside[p]); counts[p]++
+      continue
+    }
+    let from = -1
+    parts.forEach((_, q) => { if (counts[q] > 1 && (from < 0 || counts[q] - mass[q] / mean > counts[from] - mass[from] / mean)) from = q })
+    if (from < 0) break
+    const i = owner.lastIndexOf(from)
+    counts[from]--; counts[p]++
+    owner[i] = p; xy[i] = inside[p]
+  }
+  return Float64Array.from(xy.flat())
+}
+
+// A point well inside a region: where its outline ends up when it's shrunk until almost nothing is left.
+function innermost(part: Region): Vec {
+  let rings = part.rings ?? [], lo = 0, hi = Math.min(regionWidth(part), regionHeight(part)) / 2
+  for (let k = 0; k < 10; k++) {
+    const mid = (lo + hi) / 2, less = offset(part.rings ?? [], -mid, 'miter')
+    if (less.length) { rings = less; lo = mid } else hi = mid
+  }
+  const largest = rings.reduce((a, b) => (signedArea(b) > signedArea(a) ? b : a)), middle = centroid(largest)
+  return contains(part, ...middle) ? middle : clampToRegion(part, ...largest[0])
+}
+
 // With a stretch, points are placed evenly in the squeezed work space and stretched back, so they sit farther
 // apart along the stretch than across it. The squeeze keeps areas, so the density reads the same there.
-export function seedPoints(settings: SeedSettings, region: Region): SeedResult {
+function placePoints(settings: SeedSettings, region: Region): SeedResult {
   const f = stretchFrame(settings.stretch)
   const field = fieldOf(settings.density, region)
   const varying = varyingField(settings.stretch)

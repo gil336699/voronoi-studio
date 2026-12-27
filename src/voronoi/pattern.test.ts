@@ -199,12 +199,10 @@ describe('pattern geometry', () => {
     expect(g.metrics.narrowest).toBeGreaterThan(0.5)
   })
 
-  it('measures cut length for lines and holes', () => {
+  it('measures how much the cells differ, and the shortest edge', () => {
     const lines = { ...base, cellStyle: 'lines' as const }
     const points = seedPoints(seed(), patternRegion(lines)).points
     const g = buildGeometry(points, lines)
-    const inner = g.edges.internal.reduce((a, s) => a + Math.hypot(s[2] - s[0], s[3] - s[1]), 0)
-    expect(g.metrics.cutLength).toBeCloseTo(inner + 700 + 2 * (188 + 138), 6)
     expect(g.metrics.evenness).toBeGreaterThan(0)
     expect(g.metrics.shortestEdge).toBeGreaterThan(0)
   })

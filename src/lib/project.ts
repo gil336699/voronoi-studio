@@ -1,7 +1,8 @@
 // Project files: the settings plus the exact points, so hand edits survive. Files carry a schema name and
 // version; older or partial files open with defaults for anything missing.
 import { MAX_POINTS } from '../voronoi/seeding'
-import { sanitizeSettings, type Settings } from './settings'
+import type { Fitted } from './fitShape'
+import { RANGES, sanitizeSettings, type Settings } from './settings'
 
 export const SCHEMA = 'voronoi-studio/project'
 // Version 2 added imported sheet shapes (settings.customShape), version 3 density pictures
@@ -10,19 +11,23 @@ export const SCHEMA = 'voronoi-studio/project'
 // Older files open unchanged. The machine values for Ready to cut? (settings.kerf, smallestWeb, smallestFeature,
 // 1.13.0) came without a new version: they don't change the design, so older apps open the same design and only
 // drop those three numbers. A file from before them keeps the values in use, as New does, since they describe the
-// laser and material (1.13.0–1.13.2 gave such files the defaults).
+// laser and material (1.13.0–1.13.2 gave such files the defaults). `fitted` (1.15.1) came the same way: it's what an
+// imported shape's border and cell count were lowered from, and older apps ignore it.
 export const VERSION = 6
 export const EXTENSION = '.voronoi.json'
 
 export type Design = { settings: Settings; points: Float64Array; handEdited: boolean }
-export type ProjectFile = { schema: typeof SCHEMA; version: number; app: string; savedAt: string; handEdited: boolean; settings: Settings; points: number[] }
+export type ProjectFile = { schema: typeof SCHEMA; version: number; app: string; savedAt: string; handEdited: boolean; settings: Settings; points: number[]; fitted?: Omit<Fitted, 'shape'> }
 
-export function serializeProject(design: Design, app = 'Voronoi Studio'): string {
+export function serializeProject(design: Design, fitted: Fitted | null = null): string {
+  // Only while the design still has the shape it's about.
+  const about = fitted && fitted.shape === design.settings.customShape ? { border: fitted.border, cells: fitted.cells, more: fitted.more } : undefined
   const file: ProjectFile = {
-    schema: SCHEMA, version: VERSION, app, savedAt: new Date().toISOString(), handEdited: design.handEdited,
+    schema: SCHEMA, version: VERSION, app: 'Voronoi Studio', savedAt: new Date().toISOString(), handEdited: design.handEdited,
     settings: design.settings,
     // A micrometre is far finer than any cutter, and keeps files small.
     points: Array.from(design.points, v => Math.round(v * 1000) / 1000),
+    fitted: about,
   }
   return JSON.stringify(file)
 }
@@ -30,7 +35,7 @@ export function serializeProject(design: Design, app = 'Voronoi Studio'): string
 export class ProjectError extends Error {}
 
 // machine: the machine values in use, kept for a file that has none of its own (without it, the defaults).
-export function parseProject(text: string, machine?: Pick<Settings, 'kerf' | 'smallestWeb' | 'smallestFeature'>): Design {
+export function parseProject(text: string, machine?: Pick<Settings, 'kerf' | 'smallestWeb' | 'smallestFeature'>): Design & { fitted: Fitted | null } {
   let data: unknown
   try { data = JSON.parse(text) } catch { throw new ProjectError('This file is not a Voronoi Studio project: it is not valid JSON.') }
   if (!data || typeof data !== 'object') throw new ProjectError('This file is not a Voronoi Studio project.')
@@ -48,5 +53,17 @@ export function parseProject(text: string, machine?: Pick<Settings, 'kerf' | 'sm
   }
   // Points outside the sheet are pulled onto it.
   const points = Float64Array.from(raw as number[], (v, i) => Math.min(i % 2 ? settings.height : settings.width, Math.max(0, v)))
-  return { settings, points, handEdited: file.handEdited === true }
+  return { settings, points, handEdited: file.handEdited === true, fitted: readFitted(file.fitted, settings) }
+}
+
+// A damaged or missing one only means no note about lowered numbers.
+function readFitted(raw: unknown, { customShape: shape }: Settings): Fitted | null {
+  if (!shape || !raw || typeof raw !== 'object') return null
+  const { border, cells, more } = raw as Record<string, unknown>
+  const pair = (v: unknown, most: number) => {
+    const { from, to } = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
+    return typeof from === 'number' && typeof to === 'number' && to >= 0 && from >= to && from <= most ? { from, to } : null
+  }
+  const b = pair(border, RANGES.border[1]), c = pair(cells, RANGES.count[1])
+  return b && c ? { shape, border: b, cells: c, more: more === true } : null
 }

@@ -399,6 +399,11 @@ kbd { display: inline-block; padding: 1px 7px; border-radius: 6px; background: v
 }
 
 /* Larger targets for touch. */
+.with-touch { display: none; }
+@media (hover: none) {
+  .with-hover { display: none; }
+  .with-touch { display: block; }
+}
 @media (pointer: coarse) {
   button { min-height: 40px; }
   .floating-bar button, .tab-list [role='tab'], .button-row[role='group'] button { min-height: 36px; }

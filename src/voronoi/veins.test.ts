@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { parseProject, serializeProject, VERSION } from '../lib/project'
-import { DEFAULTS, sanitizeSettings } from '../lib/settings'
+import { DEFAULTS, sanitizeSettings, seedSettings } from '../lib/settings'
 import { readSvgOutlines } from '../lib/svgShape'
 import { cellArea, regionParts, partOf } from './diagram'
 import { signedArea, type Polygon, type Vec } from './geometry'
@@ -70,6 +70,38 @@ describe('veins', () => {
     const s = { ...base, width: 160, height: 160, shape: 'ellipse' as const, veinStart: 'centre' as const, veinCount: 16 }
     const region = patternRegion(s)
     expect(region.parts!.length).toBeGreaterThanOrEqual(12)
+  })
+
+  it('gives every region with room for one a cell, and keeps the count', () => {
+    // Before 1.15.1 these left one to four regions empty, the largest over twice the size of an average cell.
+    let small = 0
+    for (const over of [{ veins: 'wing' as const, veinCount: 20 }, { veins: 'leaf' as const, veinLoops: true, veinCount: 30 }]) for (const placement of ['even', 'random', 'hex'] as const) for (const seed of [1, 2, 3]) {
+      const s = { ...DEFAULTS, ...over, count: 100, placement, seed }, region = patternRegion(s), parts = regionParts(region)!
+      const { points } = seedPoints(seedSettings(s), region), owner = new Set(partOf(points, parts)), mean = regionArea(region) / 100
+      expect(parts.filter((p, i) => !owner.has(i) && regionArea(p) >= mean / 4).length, `${over.veins} ${placement} ${seed}`).toBe(0)
+      small += parts.filter(p => regionArea(p) < mean).length
+      if (placement === 'hex') expect(Math.abs(points.length / 2 - 100)).toBeLessThan(15)
+      else expect(points.length / 2).toBe(100)
+    }
+    expect(small).toBeGreaterThan(20) // there were regions to miss
+  })
+
+  it('fills the largest regions first when there are fewer cells than regions, and never empties one to fill another', () => {
+    // Eight boxes in a row, 10 to 13.5 mm wide, for five cells.
+    const parts = Array.from({ length: 8 }, (_, i): Polygon[] => { const x = i * 20, d = 10 + ((i * 3) % 8) / 2; return [[[x, 0], [x + d, 0], [x + d, d], [x, d]]] })
+    const region: Region = { shape: 'custom', x0: 0, y0: 0, x1: 154, y1: 14, rings: parts.flat(), parts }, boxes = regionParts(region)!
+    let filled = 0
+    for (let seed = 1; seed <= 30; seed++) {
+      const { points } = seedPoints({ count: 5, placement: 'random', autoSpacing: true, spacing: 5, tries: 30, jitter: 0, seed, density: flat }, region), owner = partOf(points, boxes)
+      expect(points.length / 2).toBe(5)
+      expect(new Set(owner).size, `seed ${seed}`).toBe(5)
+      // A box that was filled has its cell's point right in the middle.
+      const moved = boxes.filter((b, k) => owner.some((o, i) => o === k && Math.abs(points[i * 2] - (b.x0 + b.x1) / 2) < 0.01 && Math.abs(points[i * 2 + 1] - b.y1 / 2) < 0.01))
+      const empty = boxes.filter((_, k) => !owner.includes(k))
+      filled += moved.length
+      for (const b of moved) for (const e of empty) expect(b.x1 - b.x0, `seed ${seed}`).toBeGreaterThan(e.x1 - e.x0)
+    }
+    expect(filled).toBeGreaterThan(30)
   })
 
   it('keeps every point in its own region through relaxing', () => {

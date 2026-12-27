@@ -46,8 +46,8 @@ export function cutDxf(g: Geometry, points: Float64Array, s: Settings): string {
     pair(0, 'LINE'); pair(8, layer)
     pair(10, X(x0)); pair(20, Y(y0)); pair(30, 0); pair(11, X(x1)); pair(21, Y(y1)); pair(31, 0)
   }
-  const polyline = ({ points, bulges }: Outline, layer: string) => {
-    pair(0, 'POLYLINE'); pair(8, layer); pair(66, 1); pair(10, 0); pair(20, 0); pair(30, 0); pair(70, 1)
+  const polyline = ({ points, bulges }: Outline, layer: string, closed = true) => {
+    pair(0, 'POLYLINE'); pair(8, layer); pair(66, 1); pair(10, 0); pair(20, 0); pair(30, 0); pair(70, closed ? 1 : 0)
     points.forEach(([x, y], i) => {
       pair(0, 'VERTEX'); pair(8, layer); pair(10, X(x)); pair(20, Y(y)); pair(30, 0)
       if (Math.abs(bulges[i]) > 1e-9) pair(42, num(-bulges[i], 8))
@@ -73,6 +73,7 @@ export function cutDxf(g: Geometry, points: Float64Array, s: Settings): string {
   for (const outline of cut.outlines) polyline(outline, LAYER_INNER)
   for (const segment of cut.lines) line(segment, LAYER_INNER)
   for (const r of cut.inner) region(r, LAYER_INNER)
+  for (const line of cut.open) polyline({ points: line, bulges: line.map(() => 0) }, LAYER_INNER, false)
   for (const r of cut.outer) region(r, LAYER_OUTER)
   pair(0, 'ENDSEC'); pair(0, 'EOF')
   return `${out.join('\n')}\n`

@@ -89,7 +89,7 @@ export const SheetPanel = memo(function SheetPanel({ s, change, onImportShape, n
       {noRoom && <div className="notice" role="status"><p>No cells fit inside this border: every part of the shape is narrower than twice the border. Lower the border to make room.</p></div>}
       {lowered && <p className="hint">Lowered from {formatLength(lowered.from, s.units, s.dpi, true)}, which left too little room for cells in {lowered.shape.name}.</p>}
       <NumberField label="Pixels per inch" value={s.dpi} min={RANGES.dpi[0]} max={RANGES.dpi[1]} suffix="ppi"
-        tip="Resolution for pixel sizes and PNG export. 300 suits print; 72–144 suits screens." onChange={dpi => change({ dpi: Math.round(dpi) }, 'dpi')} />
+        tip="Resolution for pixel sizes and PNG export. 300 suits print; 96 is what web pages count as an inch." onChange={dpi => change({ dpi: Math.round(dpi) }, 'dpi')} />
       <SwitchField label="Keep points when the sheet changes" checked={s.keepPoints}
         tip="On: points stretch to the new size or shape. Off: a new pattern is made (unless you edited points by hand)."
         onChange={keepPoints => change({ keepPoints }, 'keepPoints')} />

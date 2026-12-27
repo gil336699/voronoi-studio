@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Polygon } from '../voronoi/geometry'
 import { shapeFromOutlines } from '../voronoi/shape'
-import { fitShape, fittedNow } from './fitShape'
+import { fitShape, fittedNow, ownNumbers } from './fitShape'
+import { parseProject, serializeProject } from './project'
 import { DEFAULTS, type Settings } from './settings'
 
 const oval = (w: number, h: number): Polygon => Array.from({ length: 128 }, (_, i) => [w / 2 + w / 2 * Math.cos(i * Math.PI / 64), h / 2 + h / 2 * Math.sin(i * Math.PI / 64)])
@@ -47,6 +48,34 @@ describe('fitting the settings to an imported shape', () => {
     const other: Settings = { ...DEFAULTS, border: 1.5, count: 40 }
     expect(numbers(bring(other, small.fitted, coaster).s)).toEqual([1.5, 40])
     expect(numbers(bring({ ...DEFAULTS, count: 300 }, small.fitted).s)).toEqual([1.5, 40])
+  })
+
+  it('gives your own numbers back for a sheet picked from the presets', () => {
+    const { s, fitted } = bring(DEFAULTS, null)
+    const own = (over: Partial<Settings> = {}) => numbers(ownNumbers(fitted, { ...s, ...over }))
+    expect(own()).toEqual([5, 300])
+    expect(own({ width: 300, height: 86 })).toEqual([5, 300]) // the wing made bigger first
+    expect(own({ shape: 'rect' })).toEqual([5, 300]) // or its sheet turned into a rectangle
+    // Numbers you set since are yours, and so are those on a sheet that has left the shape behind.
+    expect(own({ border: 1, count: 25 })).toEqual([1, 25])
+    expect(own({ shape: 'rect', width: 200, height: 200 })).toEqual([1.5, 40])
+    expect(numbers(ownNumbers(null, s))).toEqual([1.5, 40])
+    expect(numbers(ownNumbers(fitted, { ...DEFAULTS, border: 1.5, count: 40 }))).toEqual([1.5, 40]) // another design
+  })
+
+  it('comes back with a saved or reloaded design', () => {
+    const { s, fitted } = bring({ ...DEFAULTS, count: 250 }, null), design = { settings: s, points: new Float64Array(), handEdited: false }
+    const back = parseProject(serializeProject(design, fitted))
+    expect(back.fitted).toEqual({ ...fitted, shape: back.settings.customShape })
+    expect(fittedNow(back.fitted, back.settings)).toEqual({ border: { from: 5, to: 1.5 }, cells: { from: 250, to: 40 } })
+    expect(numbers(ownNumbers(back.fitted, back.settings))).toEqual([5, 250])
+    // Not for another shape, nor from a file without one or with a damaged one.
+    expect(serializeProject({ ...design, settings: { ...s, customShape: disc } }, fitted)).not.toContain('fitted')
+    expect(parseProject(serializeProject(design)).fitted).toBeNull()
+    for (const bad of [7, {}, { border: { from: 1, to: 5 }, cells: { from: 300, to: 40 } }, { border: { from: 5, to: 1 }, cells: { from: 1e9, to: 40 } }, { border: { from: '5', to: 1 }, cells: null }]) {
+      const file = JSON.parse(serializeProject(design, fitted)) as Record<string, unknown>
+      expect(parseProject(JSON.stringify({ ...file, fitted: bad })).fitted).toBeNull()
+    }
   })
 
   it('keeps each note for as long as it is true', () => {

@@ -14,7 +14,7 @@ import { EXTENSION, parseProject, ProjectError, serializeProject } from './lib/p
 import { pngProblem, renderPng } from './lib/render'
 import { saveFile } from './lib/saveFile'
 import { readSession, writeSession, type Store } from './lib/session'
-import { fitShape, fittedNow, type Fitted } from './lib/fitShape'
+import { fitShape, fittedNow, ownNumbers, type Fitted } from './lib/fitShape'
 import type { CheckId } from './lib/preflight'
 import { DEFAULTS, machineOf, seedSettings, stretchOf, type Settings } from './lib/settings'
 import { artworkSvg, laserSvg } from './lib/svgExport'
@@ -42,16 +42,16 @@ const storage = {
 const store = (which: 'sessionStorage' | 'localStorage'): Store | null => { try { return window[which] } catch { return null } }
 
 // The last session comes back after a reload or a closed tab, so work is never lost to an accident.
-function initialDesign(): { doc: Doc; saved: boolean; status: Status } {
+function initialDesign(): { doc: Doc; saved: boolean; status: Status; fitted: Fitted | null } {
   const copy = readSession(store('sessionStorage'), store('localStorage'))
   if (copy) {
     try {
-      const design = parseProject(copy.text)
-      return { doc: { ...design, stale: false }, saved: copy.saved, status: copy.old
+      const { fitted, ...design } = parseProject(copy.text)
+      return { doc: { ...design, stale: false }, fitted, saved: copy.saved, status: copy.old
         ? { text: 'Restored an older copy: the browser had no room for the latest.', warning: true } : { text: 'Restored your last session.' } }
     } catch { /* an unreadable session starts fresh */ }
   }
-  return { doc: freshDoc(DEFAULTS), saved: true, status: null }
+  return { doc: freshDoc(DEFAULTS), fitted: null, saved: true, status: null }
 }
 
 // The spacing Auto spacing would use, shown in the Spacing field while it is on.
@@ -87,7 +87,7 @@ export function App() {
   const [pending, setPending] = useState<Pending | null>(null)
   const [openError, setOpenError] = useState('')
   // The border and cell count chosen for the last imported shape, so the panels can say what was lowered.
-  const [fitted, setFitted] = useState<Fitted | null>(null)
+  const [fitted, setFitted] = useState<Fitted | null>(first.fitted)
   const frameRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<StageControls | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
@@ -128,13 +128,13 @@ export function App() {
   // Keep a copy of the session: a moment after the last change, at least every 2 s while Auto-relax keeps
   // changing the points, and at once when the page is hidden or closed.
   // storageFull: the browser's shared storage has no room for it (or is turned off), so closing the tab would lose the design.
-  const latest = useRef({ doc, unsaved: design.unsaved })
+  const latest = useRef({ doc, fitted, unsaved: design.unsaved })
   const autosave = useRef<Autosave | null>(null)
   const [storageFull, setStorageFull] = useState(false)
   const warned = useRef(false)
   useEffect(() => {
     const a = createAutosave(() => {
-      const full = !writeSession(store('sessionStorage'), store('localStorage'), serializeProject(latest.current.doc), latest.current.unsaved)
+      const full = !writeSession(store('sessionStorage'), store('localStorage'), serializeProject(latest.current.doc, latest.current.fitted), latest.current.unsaved)
       const risk = full && latest.current.unsaved
       if (risk && !warned.current) setStatus({ text: 'This browser has no room for a copy of the design. Save it as a file.', warning: true })
       warned.current = risk
@@ -147,9 +147,9 @@ export function App() {
     return () => { a.dispose(); window.removeEventListener('pagehide', a.flush); document.removeEventListener('visibilitychange', hidden) }
   }, [])
   useEffect(() => {
-    latest.current = { doc, unsaved: design.unsaved }
+    latest.current = { doc, fitted, unsaved: design.unsaved }
     autosave.current?.changed()
-  }, [doc, design.unsaved])
+  }, [doc, fitted, design.unsaved])
 
   // With no copy kept, the browser asks before the tab closes on unsaved work.
   const atRisk = storageFull && design.unsaved
@@ -200,8 +200,9 @@ export function App() {
   const readProject = async (file: File) => {
     reading(file)
     try {
-      const opened = parseProject(await file.text(), machineOf(s))
+      const { fitted: about, ...opened } = parseProject(await file.text(), machineOf(s))
       design.replace({ ...opened, stale: false }, true)
+      if (about) setFitted(about) // without one, Undo can still go back to the shape it was about
       setOpenError('')
       setStatus({ text: `Opened ${file.name}.` })
     } catch (error) {
@@ -267,8 +268,11 @@ export function App() {
     }
   }
 
-  // Each drag of the picture on the sheet is one Undo step.
   const { change } = design
+  // A sheet size from the presets also brings back the border and cells that were lowered for an imported shape.
+  const changeSheet = useCallback((patch: Partial<Settings>, key?: string) =>
+    change(key === 'preset' ? { ...ownNumbers(fitted, latest.current.doc.settings), ...patch } : patch, key), [change, fitted])
+  // Each drag of the picture on the sheet is one Undo step.
   const movePicture = useCallback((patch: PicturePatch, gesture: number) => change(patch, `pictureDrag:${gesture}`), [change])
 
   // A picture for the Picture gradient. It's a pattern setting, so with hand edits it waits to be applied.
@@ -324,7 +328,7 @@ export function App() {
   const saveProject = async () => {
     const snapshot = doc
     const name = `${baseName(s)}${EXTENSION}`
-    if (report(name, await saveFile(name, serializeProject(snapshot), 'application/json', 'Voronoi Studio project'))) { design.markSaved(snapshot); setOpenError('') }
+    if (report(name, await saveFile(name, serializeProject(snapshot, fitted), 'application/json', 'Voronoi Studio project'))) { design.markSaved(snapshot); setOpenError('') }
   }
 
   // ⌘S: a number still being typed is applied first, and a pattern on its way is waited for, so the file holds what's
@@ -450,7 +454,7 @@ export function App() {
           autoSpacingValue={design.spacing || autoSpacingFor(s)} exactSpacing={exactSpacing} capped={design.capped} onShuffle={generateNew} onChoosePicture={choosePicture} onImportVeins={importVeins}
           cellChoice={cellChoice} onCells={chooseCells} />
       </TabPanel>
-      <TabPanel idBase="design" id="sheet" value={tab}><SheetPanel s={s} change={design.change} onImportShape={importShape} noRoom={noRoom}
+      <TabPanel idBase="design" id="sheet" value={tab}><SheetPanel s={s} change={changeSheet} onImportShape={importShape} noRoom={noRoom}
         lowered={loweredBorder} cellChoice={cellChoice} onCells={chooseCells} /></TabPanel>
       <TabPanel idBase="design" id="style" value={tab}><StylePanel s={s} change={design.change} holes={geometry.metrics.holes} dropped={geometry.metrics.dropped} /></TabPanel>
       <TabPanel idBase="design" id="file" value={tab}>
@@ -492,7 +496,7 @@ export function App() {
     </div>
 
     <aside className="inspector side-panel glass" aria-label="Measurements">
-      <Inspector m={geometry.metrics} s={s} count={count} />
+      <Inspector g={geometry} s={s} count={count} />
     </aside>
 
     {pending && <ConfirmDialog pending={pending} onCancel={() => setPending(null)} />}

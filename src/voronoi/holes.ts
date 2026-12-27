@@ -6,7 +6,7 @@
 // with corners rounded to within 5 µm by short straight segments.
 import type { Cell } from './diagram'
 import { area, convexHull, insetConvex, isConvex, minWidth, normalize, perimeter, signedArea, type Polygon, type Vec } from './geometry'
-import { boxOf, difference, groupRings, offset } from './shape'
+import { ARC_TOLERANCE, boxOf, difference, groupRings, offset } from './shape'
 
 export type Outline = { points: Vec[]; bulges: number[] }
 // core, radius: a convex hole is its core polygon grown by the radius, which lets Ready to cut? measure webs exactly.
@@ -134,6 +134,36 @@ function solidPieces(cell: Cell): Polygon[] {
   return pieces
 }
 
+// A piece with a narrow waist gives two holes, and at the waist the web between them can be anything down to nothing:
+// each hole is half a web from the cell's edge, but nothing kept them apart from each other. (Before 1.15.1 that left
+// slivers down to 0.005 mm where 1 mm was asked for.) The largest hole stays as it is, and the others are cut back to a
+// full web from it, with their corners rounded again.
+function keepApart(rings: Polygon[], web: number, r: number): Polygon[] {
+  if (rings.length < 2 || !(web > 0)) return rings
+  const reach = web + ARC_TOLERANCE // a round offset can fall short of a true arc by this much
+  const left = [...rings], kept: Polygon[] = []
+  let cut = false
+  // Each part cut back is smaller than before, so this ends by itself; the limit keeps a surprise from freezing the page,
+  // and anything past it stays solid.
+  for (let turn = 0; left.length && turn < 200; turn++) {
+    left.sort((a, b) => signedArea(b) - signedArea(a))
+    const ring = left.shift()!, near = kept.filter(k => boxesWithin(ring, k, reach))
+    const rest = near.length ? difference([ring], offset(near, reach, 'round')).filter(p => signedArea(p) > 0) : [ring]
+    const area = rest.reduce((sum, p) => sum + signedArea(p), 0)
+    if (signedArea(ring) - area < 1e-9) { kept.push(ring); continue } // already a web away
+    cut = true
+    // What's left is clear of the holes kept so far, so each part is only compared with the ones kept after this.
+    const round = r > 1e-9 ? offset(offset(rest, -r, 'miter'), r, 'round') : rest
+    left.push(...round.filter(p => signedArea(p) > 1e-6))
+  }
+  return cut ? kept : rings
+}
+
+function boxesWithin(a: Polygon, b: Polygon, d: number): boolean {
+  const p = boxOf([a]), q = boxOf([b])
+  return p[0] - d <= q[2] && q[0] - d <= p[2] && p[1] - d <= q[3] && q[1] - d <= p[3]
+}
+
 function roundHoles(piece: Polygon, index: number, { web, radius, minHole }: HoleSettings): Hole[] {
   const half = Math.max(0, web / 2)
   let r = Math.max(0, radius)
@@ -149,8 +179,7 @@ function roundHoles(piece: Polygon, index: number, { web, radius, minHole }: Hol
   }
   const grown = r > 1e-9 ? offset(core, r, 'round') : core
   const out: Hole[] = []
-  for (const ring of grown) {
-    if (signedArea(ring) <= 0) continue
+  for (const ring of keepApart(grown.filter(ring => signedArea(ring) > 0), web, r)) {
     if (minHole > 0 && !offset([ring], -minHole / 2 + 1e-6, 'miter').length) continue
     out.push({
       cell: index,
