@@ -1,5 +1,5 @@
 import { memo } from 'react'
-import { cutContents, cutLayers, cutProblem, listWords } from '../lib/cutPaths'
+import { cutContents, cutLayers, cutProblem, listWords, outlineAdvice } from '../lib/cutPaths'
 import { checkWords, summaryWords, type CheckId, type Preflight } from '../lib/preflight'
 import { pngProblem } from '../lib/render'
 import { RANGES, type Settings } from '../lib/settings'
@@ -23,7 +23,8 @@ export const FilePanel = memo(function FilePanel({ s, change, unsaved, storageFu
   const working = busy && 'Wait for the pattern to finish updating.'
   const contents = cutContents(s)
   const nothing = cutProblem(s, holes)
-  const layers = cutLayers(s, s.shape === 'custom' && !!s.customShape && holeCount(s.customShape) > 0)
+  const sheetHoles = s.shape === 'custom' && !!s.customShape && holeCount(s.customShape) > 0
+  const layers = cutLayers(s, sheetHoles), outline = outlineAdvice(s, sheetHoles)
   const len = { units: s.units, dpi: s.dpi, small: true, inline: true }
   const problems = report ? report.checks.filter(c => !c.note).length : 0
   return <>
@@ -69,12 +70,12 @@ export const FilePanel = memo(function FilePanel({ s, change, unsaved, storageFu
 
     <Section title="For cutting">
       <div className="button-row">
-        <Button tip={`Hairline paths in ${fileUnits} at real size for LightBurn, Glowforge and other laser software: cuts in red, holes first, with sites and Delaunay lines in their own colours if shown.`} unavailable={working || nothing} onClick={() => onExport('laser')}>Laser SVG</Button>
+        <Button tip={`Hairline paths in ${fileUnits} at real size for LightBurn, Glowforge and other laser software: cuts in red, the sheet outline in orange, and sites and Delaunay lines in green and magenta if shown.`} unavailable={working || nothing} onClick={() => onExport('laser')}>Laser SVG</Button>
         <Button tip={`AutoCAD R12 DXF in ${fileUnits}, with rounded corners as true arcs and sites and Delaunay lines on their own layers if shown, for Fusion, Illustrator, VCarve and CAM. If your software asks for units, choose ${fileUnits}${s.units === 'in' ? '; Illustrator counts them as millimetres unless you do' : ''}.`} unavailable={working || nothing} onClick={() => onExport('dxf')}>DXF</Button>
       </div>
       <SwitchField label="Include the sheet outline" checked={s.sheetOutline}
-        tip="Add the sheet's edge as the outer cut, after the inner cuts. In a DXF it has a layer of its own; in a Laser SVG it's red like the other cuts, so tell your laser software to cut inner shapes first." onChange={sheetOutline => change({ sheetOutline }, 'sheetOutline')} />
-      <p className="hint">{nothing || <>Cut files hold what the view shows: {listWords(contents)}, each line once. DXF layers: {listWords(layers)}.</>}</p>
+        tip="Add the sheet's edge as the outer cut. It has a colour of its own in a Laser SVG (orange) and a layer of its own in a DXF (CUT_OUTER), so you can cut it last: once the sheet is cut free it can shift and spoil the rest." onChange={sheetOutline => change({ sheetOutline }, 'sheetOutline')} />
+      <p className="hint">{nothing || <>Cut files hold what the view shows: {listWords(contents)}, each line once. {outline && `${outline} `}DXF layers: {listWords(layers)}.</>}</p>
     </Section>
 
     <Section title="For artwork">

@@ -1,6 +1,6 @@
 // SVG files at real size. "Artwork" looks like the preview; "laser" has hairlines with no fill, which laser
-// software such as LightBurn and Glowforge reads by colour: cuts in red, and sites and Delaunay lines, when
-// shown, in their own colours so they can be scored, engraved or skipped.
+// software such as LightBurn and Glowforge reads by colour: cuts in red, the sheet outline in orange so it can
+// be cut last, and sites and Delaunay lines, when shown, in their own colours so they can be scored or skipped.
 import type { Polygon, Segment } from '../voronoi/geometry'
 import type { Outline } from '../voronoi/holes'
 import type { Geometry } from '../voronoi/pattern'
@@ -11,6 +11,10 @@ import { DELAUNAY_COLOR, SITE_COLOR, siteRadius, widthBuckets } from './style'
 import type { Settings } from './settings'
 
 export const LASER_RED = '#ff0000'
+// The sheet outline (red like the rest before 1.16.0). A sheet cut free first can shift, so its colour has to come
+// after red where software runs colours in order: LightBurn's list has blue 01, red 02, orange 05, and Glowforge goes
+// by the colour's value. Blue, its colour in the DXF, would come before the cuts. This is LightBurn's exact orange.
+export const LASER_OUTLINE = '#ff8000'
 export const LASER_SITES = '#00ff00'
 export const LASER_DELAUNAY = '#ff00ff'
 const HAIRLINE_MM = 0.025
@@ -103,7 +107,6 @@ export function artworkSvg(g: Geometry, points: Float64Array, s: Settings): stri
 export function laserSvg(g: Geometry, points: Float64Array, s: Settings): string {
   const cut = cutPaths(g, points, s)
   const hairline = (colour: string) => `fill="none" stroke="${colour}" stroke-width="${HAIRLINE_MM}" stroke-linecap="round" stroke-linejoin="round"`
-  const style = hairline(LASER_RED)
   let svg = header(s, false, 'Voronoi Studio cut lines')
   if (cut.delaunay.length) svg += `<g id="delaunay" ${hairline(LASER_DELAUNAY)}><path d="${segmentsPath(cut.delaunay)}"/></g>\n`
   if (cut.sites) {
@@ -113,13 +116,13 @@ export function laserSvg(g: Geometry, points: Float64Array, s: Settings): string
     svg += `</g>\n`
   }
   if (cut.outlines.length || cut.lines.length || cut.inner.length || cut.open.length) {
-    svg += `<g id="cut-inner" ${style}>\n`
+    svg += `<g id="cut-inner" ${hairline(LASER_RED)}>\n`
     for (const outline of cut.outlines) svg += `<path d="${outlinePath(outline)}"/>\n`
     if (cut.lines.length) svg += `<path d="${segmentsPath(cut.lines)}"/>\n`
     for (const r of cut.inner) svg += `${regionElement(r, '')}\n`
     if (cut.open.length) svg += `<path d="${cut.open.map(line => `M${line.map(([x, y]) => `${num(x)} ${num(y)}`).join('L')}`).join('')}"/>\n`
     svg += `</g>\n`
   }
-  if (cut.outer.length) svg += `<g id="cut-outer" ${style}>${cut.outer.map(r => regionElement(r, '')).join('')}</g>\n`
+  if (cut.outer.length) svg += `<g id="cut-outer" ${hairline(LASER_OUTLINE)}>${cut.outer.map(r => regionElement(r, '')).join('')}</g>\n`
   return `${svg}</svg>\n`
 }

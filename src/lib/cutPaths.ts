@@ -125,9 +125,21 @@ export function cutProblem(s: CutSettings, holes: number | null): string | false
   return false
 }
 
-// Which layer holds what, for the File tab. `sheetHoles`: the sheet is an imported shape with holes.
+// What the inner cuts are, in plain words. `sheetHoles`: the sheet is an imported shape with holes.
+function innerCuts(s: CutSettings, sheetHoles: boolean): string {
+  return s.showEdges ? (s.cellStyle === 'holes' ? 'holes' : 'cell edges') : s.sheetOutline && sheetHoles ? "the shape's holes" : ''
+}
+
+// How to cut the sheet outline last with a Laser SVG, for the File tab. Empty when it isn't in the file.
+export function outlineAdvice(s: CutSettings, sheetHoles: boolean): string {
+  if (!s.sheetOutline) return ''
+  const inner = innerCuts(s, sheetHoles)
+  return inner ? `In a Laser SVG, ${inner} are red and the outline is orange: set both to cut, orange last.` : 'In a Laser SVG, the outline is orange.'
+}
+
+// Which layer holds what, for the File tab.
 export function cutLayers(s: CutSettings, sheetHoles: boolean): string[] {
-  const inner = s.showEdges ? (s.cellStyle === 'holes' ? 'holes' : 'cell edges') : s.sheetOutline && sheetHoles ? "the shape's holes" : ''
+  const inner = innerCuts(s, sheetHoles)
   return [
     inner && `CUT_INNER for ${inner}`,
     s.sheetOutline && 'CUT_OUTER for the outline',

@@ -197,7 +197,7 @@ Webs are measured between the hole outlines as drawn. A convex hole is its core 
 
 | Export | Contents | Units |
 | --- | --- | --- |
-| Laser SVG | 0.025 mm hairlines with no fill. Cuts in red: holes or cell edges in group `cut-inner` (with an imported shape's own holes), the sheet outline in `cut-outer`. When shown, sites as green circles in `sites` and Delaunay lines in magenta in `delaunay`. Marks first, then inner cuts, then the outline. | mm, or in for inch sheets |
+| Laser SVG | 0.025 mm hairlines with no fill. Inner cuts in red: holes or cell edges in group `cut-inner`, with an imported shape's own holes. The sheet outline is orange (`#ff8000`), in `cut-outer`, so you can cut it last. When shown, sites as green circles in `sites` and Delaunay lines in magenta in `delaunay`. Marks first, then inner cuts, then the outline. | mm, or in for inch sheets |
 | DXF | AutoCAD R12 text. Holes as closed polylines whose rounded corners are true arcs, lines as LINE, round sheets as CIRCLE, imported outlines as polylines, and veins that run out to the sheet edge as open polylines. Layers `CUT_INNER` (red) and `CUT_OUTER` (blue); when shown, sites as CIRCLE on `SITES` (green) and Delaunay lines as LINE on `DELAUNAY` (magenta). | mm, or in for inch sheets |
 | SVG | The design as shown: colours, line width, fill, background, sites and Delaunay lines if visible, and the density picture in group `picture` if shown. | mm, in, or px for pixel sheets |
 | PNG | The design at the sheet's pixels per inch, with the density picture if shown, optionally with a transparent background. The file says its pixels per inch, so other programs open it at real size. | px |
@@ -226,7 +226,7 @@ Exports and Save use the system save dialog where the browser has one, and downl
 | Cell style | Lines or Holes. |
 | Web width, Corner radius, Smallest hole | Holes only: material between holes, corner rounding, and the narrowest hole kept. |
 | Line width, colours, fill | Appearance in the preview, PNG and artwork SVG. Laser files always use hairlines. |
-| Include the sheet outline | Adds the sheet edge as the outer cut in Laser SVG and DXF. |
+| Include the sheet outline | Adds the sheet edge as the outer cut in Laser SVG (orange) and DXF (layer `CUT_OUTER`). |
 | Gradient, Strength, Direction, Small cells at | The density gradient: None, Linear, Radial or Picture, how strong it is and which way it runs. |
 | Choose picture…, Replace…, Contrast, Softness, Picture size, Scale, Move right, Move down | The Picture gradient's picture, how it's read, and its size and place on the sheet (see Picture gradient above). |
 | Stretch: Amount, Follows, Direction | How many times longer than wide cells are (Off, or 1.1–5×), what they follow, and which way (0° is right, 90° is up). |
@@ -352,7 +352,7 @@ Patterns up to a few thousand cells stay smooth. With Auto-relax on while you dr
 
 - Up to 10,000 cells can be typed; spacing-driven placements stop at 20,000 points.
 - PNG export is limited to 16,384 px a side and 120 megapixels. Use SVG for larger work.
-- Cut files are not reordered to shorten laser travel. In a Laser SVG the sheet outline is red like the other cuts and comes last in the file, but laser software can choose its own order: tell it to cut inner shapes first. A DXF has the outline on a layer of its own.
+- Cut files are not reordered to shorten laser travel. The sheet outline comes last in the file, with a colour of its own in a Laser SVG and a layer of its own in a DXF, but laser software can choose its own order. Set both the red and the orange lines to cut, with orange last, and look at your software's preview: a sheet cut free first can shift. Orange comes after red where software runs colours in order, such as LightBurn's list of layers (blue 01, red 02, orange 05). A shop that only cuts red lines needs the outline recoloured, or left out.
 - A DXF doesn't say its units in a way every program reads. Illustrator takes them as millimetres, so for an inch sheet choose inches when it asks, or use the Laser SVG, which opens at real size.
 - Ready to cut? measures a concave hole's width across its convex outline, so it can miss a narrow neck in a hole clipped by an imported outline or a vein. A vein's width is the vein's own; where veins merge, the strip is wider than either.
 - Ready to cut? can't see your laser software's settings: if it offsets cuts for the kerf, set Kerf to 0.

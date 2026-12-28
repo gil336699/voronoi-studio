@@ -1,5 +1,13 @@
 # Voronoi Studio Changelog
 
+## 1.16.0 2026-12-27
+
+- **Cut the sheet outline last.** In a Laser SVG the sheet outline is now orange, and the holes or cell edges stay red. Before, everything was red, so laser software saw one job; if it cut the outline first, the loose sheet could shift and spoil the rest. Now you can put orange last.
+- **Your laser software now shows two colours to set up.** Set both red and orange to cut, with orange last. If your shop cuts only red lines, recolour the outline or turn off **Include the sheet outline**.
+- Why orange: some programs run colours in a fixed order, and blue, the usual second colour, can come before red. LightBurn's list, for example, has blue as 01, red as 02 and orange as 05. An imported shape's own holes stay red, since they're cut before the edge.
+- The File tab says which colour is which, and the tip on **Include the sheet outline** says why it matters.
+- Nothing else in the files changed: 128 test designs give the same Laser SVG apart from that one colour, and the same DXF and artwork SVG to the last byte. In Illustrator the outline comes in as one orange path. LightBurn itself wasn't at hand to try, so look at its preview before the first cut. There are 216 tests, 2 of them new.
+
 ## 1.15.1 2026-12-27
 
 A round of checks on the whole app: what came before a setting, every pair of settings, covered buttons, the browser itself, Safari's engine and a simulated iPhone, long sessions, and the files opened in Illustrator.

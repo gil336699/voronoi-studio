@@ -3,11 +3,12 @@ import { describe, expect, it } from 'vitest'
 import { arcFromBulge, type Outline } from '../voronoi/holes'
 import { buildGeometry, patternRegion } from '../voronoi/pattern'
 import { seedPoints } from '../voronoi/seeding'
-import { cutContents, cutLayers, cutProblem, tidyOutline } from './cutPaths'
+import { shapeFromOutlines } from '../voronoi/shape'
+import { cutContents, cutLayers, cutProblem, outlineAdvice, tidyOutline } from './cutPaths'
 import { parseProject } from './project'
 import { cutDxf, LAYER_DELAUNAY, LAYER_INNER, LAYER_OUTER, LAYER_SITES } from './dxfExport'
 import { DEFAULTS, seedSettings, type Settings } from './settings'
-import { artworkSvg, LASER_DELAUNAY, LASER_SITES, laserSvg, outlinePath } from './svgExport'
+import { artworkSvg, LASER_DELAUNAY, LASER_OUTLINE, LASER_RED, LASER_SITES, laserSvg, outlinePath } from './svgExport'
 import { runJob } from '../worker/jobs'
 
 const design = (over: Partial<Settings> = {}) => {
@@ -57,6 +58,33 @@ describe('SVG export', () => {
     expect(svg.match(/<path d=/g)).toHaveLength(g.holes.length)
     expect(svg.indexOf('cut-inner')).toBeLessThan(svg.indexOf('cut-outer'))
     expect(laserSvg(g, points, { ...s, sheetOutline: false })).not.toContain('cut-outer')
+  })
+
+  it('gives the sheet outline a colour of its own, so it can be cut last (red like the holes before 1.16.0)', () => {
+    const colours = (svg: string) => Object.fromEntries([...svg.matchAll(/<g id="([^"]+)" fill="none" stroke="([^"]+)"/g)].map(m => [m[1], m[2]]))
+    for (const cellStyle of ['holes', 'lines'] as const) {
+      const { s, points, g } = design({ cellStyle, showSites: true, showDelaunay: true })
+      const all = colours(laserSvg(g, points, s))
+      expect(all).toEqual({ delaunay: LASER_DELAUNAY, sites: LASER_SITES, 'cut-inner': LASER_RED, 'cut-outer': LASER_OUTLINE })
+      expect(new Set(Object.values(all)).size).toBe(4)
+      // Only the outline is orange, and without it nothing is.
+      expect(laserSvg(g, points, s).split(LASER_OUTLINE)).toHaveLength(2)
+      expect(laserSvg(g, points, { ...s, sheetOutline: false })).not.toContain(LASER_OUTLINE)
+    }
+    // An imported shape's own holes are inner cuts, so they stay red.
+    const ring = shapeFromOutlines([[[0, 0], [100, 0], [100, 100], [0, 100]], [[40, 40], [60, 40], [60, 60], [40, 60]]], 'ring')
+    const { s, points, g } = design({ shape: 'custom', customShape: ring, width: 100, height: 100, showEdges: false, showSites: false })
+    const svg = laserSvg(g, points, s)
+    expect(colours(svg)).toEqual({ 'cut-inner': LASER_RED, 'cut-outer': LASER_OUTLINE })
+    expect(svg.split('cut-outer')[1].match(/M/g)).toHaveLength(1)
+  })
+
+  it('picks an outline colour that comes after red where laser software runs colours in order', () => {
+    // By value (Glowforge), by brightness, and by place in LightBurn's list of layers.
+    const value = (c: string) => parseInt(c.slice(1), 16)
+    const light = (c: string) => [1, 3, 5].reduce((sum, i, k) => sum + [0.2126, 0.7152, 0.0722][k] * parseInt(c.slice(i, i + 2), 16), 0)
+    const lightBurn = ['#000000', '#0000ff', '#ff0000', '#00e000', '#d0d000', '#ff8000', '#00e0e0', '#ff00ff']
+    for (const place of [value, light, (c: string) => lightBurn.indexOf(c)]) expect(place(LASER_OUTLINE)).toBeGreaterThan(place(LASER_RED))
   })
 
   it('drops hole-outline pieces under 10 µm, keeping holes closed and arcs as arcs', () => {
@@ -141,6 +169,12 @@ describe('SVG export', () => {
     expect(cutContents({ ...s, showSites: false, sheetOutline: false })).toEqual([])
     expect(cutLayers(s, false)).toEqual(['CUT_OUTER for the outline', 'SITES (green) for sites'])
     expect(cutLayers(s, true)[0]).toBe("CUT_INNER for the shape's holes")
+    // The File tab says which colours a Laser SVG has, only for what's in it.
+    expect(outlineAdvice({ ...s, showEdges: true }, false)).toBe('In a Laser SVG, holes are red and the outline is orange: set both to cut, orange last.')
+    expect(outlineAdvice({ ...s, showEdges: true, cellStyle: 'lines' }, false)).toContain('cell edges are red')
+    expect(outlineAdvice(s, true)).toContain("the shape's holes are red")
+    expect(outlineAdvice(s, false)).toBe('In a Laser SVG, the outline is orange.')
+    expect(outlineAdvice({ ...s, showEdges: true, sheetOutline: false }, true)).toBe('')
     expect(cutLayers({ ...s, showEdges: true, showDelaunay: true }, true)).toEqual(['CUT_INNER for holes', 'CUT_OUTER for the outline', 'SITES (green) for sites', 'DELAUNAY (magenta) for Delaunay lines'])
     const lines = design({ cellStyle: 'lines', border: 5, showEdges: false })
     expect(laserSvg(lines.g, lines.points, lines.s)).not.toContain('cut-inner')
