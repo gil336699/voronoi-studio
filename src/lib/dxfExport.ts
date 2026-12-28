@@ -31,8 +31,9 @@ export function cutDxf(g: Geometry, points: Float64Array, s: Settings): string {
   pair(0, 'ENDSEC')
 
   pair(0, 'SECTION'); pair(2, 'TABLES')
-  // Colours are AutoCAD's: 1 red, 3 green, 5 blue, 6 magenta.
-  const layers: [string, number][] = [[LAYER_INNER, 1], [LAYER_OUTER, 5]]
+  // Colours are AutoCAD's numbers: 1 red, 3 green, 6 magenta, 30 orange, the same as the Laser SVG's. The outline was
+  // blue (5) before 1.16.1, which laser software that runs colours in order can cut before red (see LASER_OUTLINE).
+  const layers: [string, number][] = [[LAYER_INNER, 1], [LAYER_OUTER, 30]]
   if (cut.sites) layers.push([LAYER_SITES, 3])
   if (cut.delaunay.length) layers.push([LAYER_DELAUNAY, 6])
   pair(0, 'TABLE'); pair(2, 'LAYER'); pair(70, layers.length)

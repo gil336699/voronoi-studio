@@ -1,5 +1,12 @@
 # Voronoi Studio Changelog
 
+## 1.16.1 2026-12-27
+
+- **The sheet outline is orange in the DXF too.** It was blue, and laser software that runs colours in a fixed order can cut blue before the red holes. Now a DXF and a Laser SVG have the same colours: red for the holes or cell edges, orange for the outline, green for sites and magenta for Delaunay lines.
+- The layers keep their names, so CAM set up by layer name works as before. If you set up your laser software for a **blue** outline, set it up for orange instead.
+- The File tab now says the colours once, for both files.
+- Nothing else in the files changed: 128 test designs give the same DXF apart from that one colour, and the same Laser SVG and artwork SVG to the last byte. The DXF passes a checker with no errors, and in Illustrator the outline comes in orange on its own layer. LightBurn wasn't at hand to try, so look at its preview before the first cut. There are 217 tests, 1 of them new.
+
 ## 1.16.0 2026-12-27
 
 - **Cut the sheet outline last.** In a Laser SVG the sheet outline is now orange, and the holes or cell edges stay red. Before, everything was red, so laser software saw one job; if it cut the outline first, the loose sheet could shift and spoil the rest. Now you can put orange last.

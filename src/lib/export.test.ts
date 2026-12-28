@@ -79,6 +79,19 @@ describe('SVG export', () => {
     expect(svg.split('cut-outer')[1].match(/M/g)).toHaveLength(1)
   })
 
+  it('gives the DXF layers the same colours as the Laser SVG (the outline was blue before 1.16.1)', () => {
+    // AutoCAD's colour numbers, as RGB.
+    const rgb: Record<number, string> = { 1: '#ff0000', 3: '#00ff00', 5: '#0000ff', 6: '#ff00ff', 30: '#ff7f00' }
+    const { s, points, g } = design({ cellStyle: 'holes', showSites: true, showDelaunay: true })
+    const pairs = dxfPairs(cutDxf(g, points, s)), colours: Record<string, string> = {}
+    pairs.forEach(([code, value], i) => { if (code === 0 && value === 'LAYER') colours[pairs[i + 1][1]] = rgb[Number(pairs[i + 3][1])] })
+    expect(Object.keys(colours).sort()).toEqual([LAYER_INNER, LAYER_OUTER, LAYER_DELAUNAY, LAYER_SITES].sort())
+    const near = (a: string, b: string) => Math.max(...[1, 3, 5].map(i => Math.abs(parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16))))
+    for (const [layer, colour] of [[LAYER_INNER, LASER_RED], [LAYER_OUTER, LASER_OUTLINE], [LAYER_SITES, LASER_SITES], [LAYER_DELAUNAY, LASER_DELAUNAY]]) expect(near(colours[layer], colour), layer).toBeLessThanOrEqual(1)
+    // Lines take their layer's colour: none has one of its own.
+    expect(pairs.filter(([code]) => code === 62)).toHaveLength(4)
+  })
+
   it('picks an outline colour that comes after red where laser software runs colours in order', () => {
     // By value (Glowforge), by brightness, and by place in LightBurn's list of layers.
     const value = (c: string) => parseInt(c.slice(1), 16)
@@ -170,10 +183,10 @@ describe('SVG export', () => {
     expect(cutLayers(s, false)).toEqual(['CUT_OUTER for the outline', 'SITES (green) for sites'])
     expect(cutLayers(s, true)[0]).toBe("CUT_INNER for the shape's holes")
     // The File tab says which colours a Laser SVG has, only for what's in it.
-    expect(outlineAdvice({ ...s, showEdges: true }, false)).toBe('In a Laser SVG, holes are red and the outline is orange: set both to cut, orange last.')
+    expect(outlineAdvice({ ...s, showEdges: true }, false)).toBe('In both files, holes are red and the outline is orange: set both colours to cut, orange last.')
     expect(outlineAdvice({ ...s, showEdges: true, cellStyle: 'lines' }, false)).toContain('cell edges are red')
     expect(outlineAdvice(s, true)).toContain("the shape's holes are red")
-    expect(outlineAdvice(s, false)).toBe('In a Laser SVG, the outline is orange.')
+    expect(outlineAdvice(s, false)).toBe('In both files, the outline is orange.')
     expect(outlineAdvice({ ...s, showEdges: true, sheetOutline: false }, true)).toBe('')
     expect(cutLayers({ ...s, showEdges: true, showDelaunay: true }, true)).toEqual(['CUT_INNER for holes', 'CUT_OUTER for the outline', 'SITES (green) for sites', 'DELAUNAY (magenta) for Delaunay lines'])
     const lines = design({ cellStyle: 'lines', border: 5, showEdges: false })

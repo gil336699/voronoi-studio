@@ -130,11 +130,11 @@ function innerCuts(s: CutSettings, sheetHoles: boolean): string {
   return s.showEdges ? (s.cellStyle === 'holes' ? 'holes' : 'cell edges') : s.sheetOutline && sheetHoles ? "the shape's holes" : ''
 }
 
-// How to cut the sheet outline last with a Laser SVG, for the File tab. Empty when it isn't in the file.
+// How to cut the sheet outline last, for the File tab: both cut files have the same colours. Empty when it isn't in them.
 export function outlineAdvice(s: CutSettings, sheetHoles: boolean): string {
   if (!s.sheetOutline) return ''
   const inner = innerCuts(s, sheetHoles)
-  return inner ? `In a Laser SVG, ${inner} are red and the outline is orange: set both to cut, orange last.` : 'In a Laser SVG, the outline is orange.'
+  return inner ? `In both files, ${inner} are red and the outline is orange: set both colours to cut, orange last.` : 'In both files, the outline is orange.'
 }
 
 // Which layer holds what, for the File tab.

@@ -13,7 +13,7 @@ import type { Settings } from './settings'
 export const LASER_RED = '#ff0000'
 // The sheet outline (red like the rest before 1.16.0). A sheet cut free first can shift, so its colour has to come
 // after red where software runs colours in order: LightBurn's list has blue 01, red 02, orange 05, and Glowforge goes
-// by the colour's value. Blue, its colour in the DXF, would come before the cuts. This is LightBurn's exact orange.
+// by the colour's value. Blue would come before the cuts. This is LightBurn's exact orange; the DXF has the nearest one.
 export const LASER_OUTLINE = '#ff8000'
 export const LASER_SITES = '#00ff00'
 export const LASER_DELAUNAY = '#ff00ff'

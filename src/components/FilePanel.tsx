@@ -71,10 +71,10 @@ export const FilePanel = memo(function FilePanel({ s, change, unsaved, storageFu
     <Section title="For cutting">
       <div className="button-row">
         <Button tip={`Hairline paths in ${fileUnits} at real size for LightBurn, Glowforge and other laser software: cuts in red, the sheet outline in orange, and sites and Delaunay lines in green and magenta if shown.`} unavailable={working || nothing} onClick={() => onExport('laser')}>Laser SVG</Button>
-        <Button tip={`AutoCAD R12 DXF in ${fileUnits}, with rounded corners as true arcs and sites and Delaunay lines on their own layers if shown, for Fusion, Illustrator, VCarve and CAM. If your software asks for units, choose ${fileUnits}${s.units === 'in' ? '; Illustrator counts them as millimetres unless you do' : ''}.`} unavailable={working || nothing} onClick={() => onExport('dxf')}>DXF</Button>
+        <Button tip={`AutoCAD R12 DXF in ${fileUnits}, with rounded corners as true arcs, and the sheet outline, sites and Delaunay lines on their own layers if shown, for Fusion, Illustrator, VCarve and CAM. If your software asks for units, choose ${fileUnits}${s.units === 'in' ? '; Illustrator counts them as millimetres unless you do' : ''}.`} unavailable={working || nothing} onClick={() => onExport('dxf')}>DXF</Button>
       </div>
       <SwitchField label="Include the sheet outline" checked={s.sheetOutline}
-        tip="Add the sheet's edge as the outer cut. It has a colour of its own in a Laser SVG (orange) and a layer of its own in a DXF (CUT_OUTER), so you can cut it last: once the sheet is cut free it can shift and spoil the rest." onChange={sheetOutline => change({ sheetOutline }, 'sheetOutline')} />
+        tip="Add the sheet's edge as the outer cut. It's orange in both files, and on a layer of its own in a DXF (CUT_OUTER), so you can cut it last: once the sheet is cut free it can shift and spoil the rest." onChange={sheetOutline => change({ sheetOutline }, 'sheetOutline')} />
       <p className="hint">{nothing || <>Cut files hold what the view shows: {listWords(contents)}, each line once. {outline && `${outline} `}DXF layers: {listWords(layers)}.</>}</p>
     </Section>
 
