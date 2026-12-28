@@ -1,5 +1,10 @@
 # Voronoi Studio Changelog
 
+## 1.16.2 2026-12-28
+
+- **The caption over the sheet fits touch screens.** On tablets, and on a phone held sideways, it said "Alt-click to add · Shift-click to erase · Space+drag to pan · Scroll to zoom", which needs a mouse and keys. By touch it now says what fingers do with each tool, such as "Tap inside the border to add a cell · Two fingers pan and zoom". With a mouse it says what it did before. Phones held upright still show no caption.
+- Checked with all five tools, with a mouse and on six simulated touch screens in Chrome and in WebKit, the engine Safari uses, and in Safari on a simulated iPad. Everything the touch captions say was tried by touch on a simulated tablet, and works. Nothing else changed. There are 219 tests, 2 of them new.
+
 ## 1.16.1 2026-12-27
 
 - **The sheet outline is orange in the DXF too.** It was blue, and laser software that runs colours in a fixed order can cut blue before the red holes. Now a DXF and a Laser SVG have the same colours: red for the holes or cell edges, orange for the outline, green for sites and magenta for Delaunay lines.

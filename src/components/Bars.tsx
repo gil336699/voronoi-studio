@@ -19,12 +19,19 @@ const TOOLS: { id: Tool; label: string; icon: IconName; key: string; tip: string
 // Only while the Picture gradient is on.
 const PICTURE_TOOL = { id: 'picture' as const, label: 'Move picture', icon: 'picture' as const, key: 'M', tip: 'Drag the density picture to move it, or drag a corner to resize it. Its size and place are also on the Pattern tab.' }
 
-const TOOL_CAPTION: Record<Tool, string> = {
-  move: 'Drag a point to move it · Alt-click to add · Shift-click to erase · Space+drag to pan · Scroll to zoom',
-  add: 'Click inside the border to add a cell · Esc for Move',
-  erase: 'Click or drag across cells to remove them · Esc for Move',
-  pan: 'Drag to move the view · Scroll or pinch to zoom · Esc for Move',
-  picture: 'Drag the picture to move it · Drag a corner to resize it · Esc for Move',
+// What the sheet does with each tool: with a mouse and keys, and by touch, which has no Alt, Shift, Space, Esc or wheel.
+const TOOL_CAPTION: Record<Tool, { mouse: string; touch: string }> = {
+  move: {
+    mouse: 'Drag a point to move it · Alt-click to add · Shift-click to erase · Space+drag to pan · Scroll to zoom',
+    touch: 'Drag a point to move it · Two fingers pan and zoom',
+  },
+  add: { mouse: 'Click inside the border to add a cell · Esc for Move', touch: 'Tap inside the border to add a cell · Two fingers pan and zoom' },
+  erase: { mouse: 'Click or drag across cells to remove them · Esc for Move', touch: 'Tap or drag across cells to remove them · Two fingers pan and zoom' },
+  pan: { mouse: 'Drag to move the view · Scroll or pinch to zoom · Esc for Move', touch: 'Drag to move the view · Pinch to zoom' },
+  picture: {
+    mouse: 'Drag the picture to move it · Drag a corner to resize it · Esc for Move',
+    touch: 'Drag the picture to move it · Drag a corner to resize it · Two fingers pan and zoom',
+  },
 }
 
 export function ViewBar({ tool, setTool, s, toggle, picture, zoom, onFit, onZoom }: {
@@ -49,7 +56,7 @@ export function ViewBar({ tool, setTool, s, toggle, picture, zoom, onFit, onZoom
         <Button className="icon-button zoom-step" label="Zoom in" shortcut="+" tip="Zoom in." onClick={() => onZoom(1.25)}><Icon name="plus" /></Button>
       </div>
     </div>
-    <p className="view-caption"><span>{TOOL_CAPTION[tool]}</span></p>
+    <p className="view-caption"><span className="with-hover">{TOOL_CAPTION[tool].mouse}</span><span className="with-touch">{TOOL_CAPTION[tool].touch}</span></p>
   </div>
 }
 
