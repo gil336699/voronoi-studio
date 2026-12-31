@@ -145,7 +145,7 @@ What to expect: a cut sheet has to be covered with cells, so white gets the larg
 | One direction | All stretch the same way, along **Direction**. |
 | Around a centre | Point out from **Centre X**, **Centre Y** like rays (**Turn** 0°), wrap round it in rings (90°), or spiral in between. |
 | Saddle | Come in along **Direction** and leave at right angles to it, round the centre. |
-| Waves | Run along **Direction**, swinging from side to side: **Waves** along the sheet's longer side, **Swing** degrees each way. |
+| Waves | Run along **Direction**, swinging from side to side: **Waves** in a length equal to the sheet's longer side, **Swing** degrees each way. |
 | Swirl grid | Follow a grid of swirls, each turning the other way from its neighbours (**Swirls** along the longer side). |
 | Noise | Follow directions that wander smoothly; **Detail** sets how often they turn, and **New flow** picks another field. |
 | Swirling noise | Follow eddies that wrap round each other, like smoke or marbling, with **Detail** and **New flow**. |
@@ -270,7 +270,7 @@ On Windows and Linux, use Ctrl for ⌘. Space pans, as in most design tools, rat
 - **Determinism.** A seeded random generator (mulberry32) makes every pattern repeatable from its seed and settings.
 - **Background work.** Making and relaxing points runs in a Web Worker, so the page stays responsive.
 
-**Limits of the method.** The ellipse is a polygon in cut files except for true circles, which DXF writes as CIRCLE. Imported outlines, and the rounded corners of holes clipped by them, are short straight segments rather than true arcs. For those clipped holes, the narrowest-hole reading is measured across the hole's convex outline, so it can read slightly wide for a concave hole; the smallest-hole limit itself is exact. Very short cell edges can remain between nearly square groups of four points; relaxing lengthens them, and Holes style rounds them away. Gradients don't apply to grid placements. A picture keeps at most 512 pixels a side, so detail finer than about a 500th of the sheet is lost.
+**Limits of the method.** The ellipse is a polygon in cut files except for true circles, which DXF writes as CIRCLE. Imported outlines, and the rounded corners of holes clipped by them, are short straight segments rather than true arcs. For those clipped holes, the narrowest-hole reading is measured across the hole's convex outline, so it can read slightly wide for a concave hole; the smallest-hole limit itself is exact. Very short cell edges can remain between nearly square groups of four points; long relaxing leaves fewer of them, and Holes style rounds them away. Gradients don't apply to grid placements. A picture keeps at most 512 pixels a side, so detail finer than about a 500th of the sheet is lost.
 
 ## Known limits
 

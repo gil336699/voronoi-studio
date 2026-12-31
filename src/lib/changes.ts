@@ -8,11 +8,9 @@
 import { patternRegion } from '../voronoi/pattern'
 import { mapBetween, type Region } from '../voronoi/region'
 import type { Design } from './project'
-import { SEED_KEYS, SHEET_KEYS, type Settings } from './settings'
+import { LENGTH_KEYS, SEED_KEYS, SHEET_KEYS, type Settings } from './settings'
 
 export type Doc = Design & { stale: boolean }
-
-const LENGTH_KEYS = ['width', 'height', 'border', 'spacing', 'web', 'cornerRadius', 'minHole', 'lineWidth', 'veinWidth'] as const
 
 const sameRegion = (a: Region, b: Region) => a.shape === b.shape && a.rings === b.rings
   && [a.x0 - b.x0, a.y0 - b.y0, a.x1 - b.x1, a.y1 - b.y1].every(d => Math.abs(d) < 1e-9)
@@ -49,5 +47,7 @@ export function planChange(prev: Doc, patch: Partial<Settings>): { next: Doc; re
   }
   // Keep points inside the pattern when it moves, unless a new pattern is on its way.
   const points = !sameRegion(from, to) && !remake ? mapPoints(prev.points, from, to) : prev.points
-  return { next: { ...prev, settings, points, stale }, remake }
+  // Until the new pattern arrives, the design holds the old points and says so: undone and redone, or reloaded, before
+  // then, it still gets its pattern. A change that asks for none leaves the mark as it was.
+  return { next: { ...prev, settings, points, stale, ...(remake && { unmade: true }) }, remake }
 }

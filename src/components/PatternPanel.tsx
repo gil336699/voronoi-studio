@@ -130,7 +130,7 @@ export const PatternPanel = memo(function PatternPanel({ s, change, stale, onApp
       <LengthField label={s.placement === 'even' ? 'Minimum spacing' : 'Grid spacing'} mm={s.autoSpacing ? autoSpacingValue : s.spacing}
         min={RANGES.spacing[0]} max={RANGES.spacing[1]} units={s.units} dpi={s.dpi} small
         unavailable={spacingOff || (s.autoSpacing && `Auto spacing picks about ${formatLength(autoSpacingValue, s.units, s.dpi, true)} for this count. Turn Auto spacing off to set your own.`)}
-        tip={`${s.placement === 'even' ? 'The smallest gap allowed between points, at the sparse end of any gradient.' : 'Distance between neighbouring grid points.'}${s.stretch > 1 ? ' With Stretch, it’s the spacing before stretching: points end up farther apart along the stretch and closer across it.' : ''}`}
+        tip={`${s.placement === 'even' ? 'The smallest gap between points when they’re placed, at the sparse end of any gradient. Relaxing can bring some a little closer.' : 'Distance between neighbouring grid points.'}${s.stretch > 1 ? ' With Stretch, it’s the spacing before stretching: points end up farther apart along the stretch and closer across it.' : ''}`}
         onChange={spacing => change({ spacing }, 'spacing')} />
       <SliderField label="Jitter" value={Math.round(s.jitter * 100)} min={0} max={100} format={v => `${v} %`}
         unavailable={!grid && 'Jitter loosens Hex and Square grids only.'}
@@ -213,7 +213,7 @@ export const PatternPanel = memo(function PatternPanel({ s, change, stale, onApp
           tip="0° points cells out from the centre like rays, 90° wraps them round it in rings, in between spirals." onChange={stretchTurn => change({ stretchTurn }, 'stretchTurn')} />}
       {ready && s.stretchField === 'wave' && <>
         <SliderField label="Waves" name="Stretch waves" value={s.stretchWaves} min={RANGES.stretchWaves[0]} max={RANGES.stretchWaves[1]}
-          tip="Full waves along the sheet’s longer side." onChange={stretchWaves => change({ stretchWaves }, 'stretchWaves')} />
+          tip="Full waves in a length equal to the sheet’s longer side." onChange={stretchWaves => change({ stretchWaves }, 'stretchWaves')} />
         <SliderField label="Swing" name="Stretch swing" value={s.stretchSwing} min={RANGES.stretchSwing[0]} max={RANGES.stretchSwing[1]} step={5} format={v => `${v}°`}
           tip="How far the waves turn to each side of Direction." onChange={stretchSwing => change({ stretchSwing }, 'stretchSwing')} />
       </>}

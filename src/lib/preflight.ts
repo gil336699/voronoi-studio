@@ -601,7 +601,7 @@ export function checkWords(c: Check, p: Preflight, s: WordSettings): CheckWords 
     case 'shortCuts':
       return {
         label: `${counted(n, 'cut', 'cuts')} shorter than the smallest feature`, detail: under('Shortest', c.threshold),
-        tip: `${one ? 'This edge is' : 'These edges are'} shorter than your smallest feature (${feature}), so the laser cuts ${one ? 'it' : 'each'} as little more than a dot, and the cells around ${one ? 'it' : 'each'} seem to meet at one corner. Every piece is still cut out; only the look of ${one ? 'that corner' : 'those corners'} changes. Relax the pattern (R), or turn on Auto-relax (P), to lengthen ${one ? 'it' : 'them'}.`,
+        tip: `${one ? 'This edge is' : 'These edges are'} shorter than your smallest feature (${feature}), so the laser cuts ${one ? 'it' : 'each'} as little more than a dot, and the cells around ${one ? 'it' : 'each'} seem to meet at one corner. Every piece is still cut out; only the look of ${one ? 'that corner' : 'those corners'} changes. Auto-relax (P), left on for a while, leaves fewer edges this short.`,
       }
     case 'thinCells': {
       const burned = c.burned ?? 0
@@ -627,8 +627,8 @@ export function checkWords(c: Check, p: Preflight, s: WordSettings): CheckWords 
     }
     case 'crossing':
       return {
-        label: `${counted(n, 'hole outline crosses', 'hole outlines cross')} ${one ? 'itself' : 'themselves'}`, detail: 'The laser may cut a loop twice',
-        tip: `${one ? 'This outline crosses' : 'These outlines cross'} over ${one ? 'itself' : 'themselves'}, so the laser can cut a loop twice or leave a sliver. Change Corner radius or Smallest hole on the Style tab a little to rebuild ${one ? 'it' : 'them'}.`,
+        label: `${counted(n, 'hole outline crosses', 'hole outlines cross')} ${one ? 'itself' : 'themselves'}`, detail: 'The cut runs over itself',
+        tip: `${one ? 'This outline crosses' : 'These outlines cross'} over ${one ? 'itself' : 'themselves'}, so the laser can cut off a small loop or leave a sliver. Change Corner radius or Smallest hole on the Style tab a little to rebuild ${one ? 'it' : 'them'}.`,
       }
     case 'collapsed':
       return {

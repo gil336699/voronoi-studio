@@ -409,7 +409,7 @@ function readAt(text: string, tolerance: number, linesOnly: boolean): SvgOutline
       const w = lengthMm(a.width), h = lengthMm(a.height)
       const px = (u: string) => u === '' || u === 'px'
       const perPx = illustrator ? 25.4 / 72 : 25.4 / 96
-      units = illustrator && (px(unitOf(a.width)) || a.width === undefined) ? 'illustrator' : 'css'
+      units = illustrator && (px(unitOf(a.width)) || w === null) ? 'illustrator' : 'css'
       if (vb.length === 4 && vb[2] > 0 && vb[3] > 0) {
         const sx = w !== null ? (px(unitOf(a.width)) ? (Number(numbers(a.width!)[0]) * perPx) : w) / vb[2] : null
         const sy = h !== null ? (px(unitOf(a.height)) ? (Number(numbers(a.height!)[0]) * perPx) : h) / vb[3] : null

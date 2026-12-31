@@ -77,6 +77,16 @@ export const RANGES: Record<NumericKey, [number, number]> = {
   kerf: [0, 5], smallestWeb: [0, 50], smallestFeature: [0, 50],
 }
 
+// Every length of the design itself, which a pixel sheet scales when its pixels per inch change.
+export const LENGTH_KEYS = ['width', 'height', 'border', 'spacing', 'web', 'cornerRadius', 'minHole', 'lineWidth', 'veinWidth', 'pictureX', 'pictureY', 'pictureSoftness'] as const satisfies readonly NumericKey[]
+// The ranges are for typing. An imported shape keeps its own size, and pixels per inch scale a pixel sheet, by up to
+// 1200/36 times, so a length in a file can be that far past them and still be right.
+const PAST = RANGES.dpi[1] / RANGES.dpi[0] + 1
+const inFile = (key: NumericKey, value: number): number => {
+  const [lo, hi] = RANGES[key]
+  return lo >= 0 && (LENGTH_KEYS as readonly string[]).includes(key) && value >= lo / PAST && value <= hi * PAST ? value : clampSetting(key, value)
+}
+
 // The machine values, which New keeps: they belong to the laser and material, not to one design.
 export const machineOf = ({ kerf, smallestWeb, smallestFeature }: Settings): Pick<Settings, 'kerf' | 'smallestWeb' | 'smallestFeature'> =>
   ({ kerf, smallestWeb, smallestFeature })
@@ -112,7 +122,7 @@ export function sanitizeSettings(raw: unknown): Settings {
     else if (key === 'densityPicture') out[key] = sanitizePicture(value)
     else if (key === 'veinLines') out[key] = sanitizeVeins(value)
     else if (typeof fallback === 'number') {
-      if (typeof value === 'number' && Number.isFinite(value)) out[key] = clampSetting(key as NumericKey, value)
+      if (typeof value === 'number' && Number.isFinite(value)) out[key] = inFile(key as NumericKey, value)
     } else if (typeof fallback === 'boolean') {
       if (typeof value === 'boolean') out[key] = value
     } else if (key in CHOICES) {

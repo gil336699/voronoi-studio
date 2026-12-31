@@ -3,6 +3,7 @@ import { runJob } from '../worker/jobs'
 import { patternRegion } from '../voronoi/pattern'
 import { contains } from '../voronoi/region'
 import { planChange, type Doc } from './changes'
+import { parseProject, serializeProject } from './project'
 import { DEFAULTS } from './settings'
 import { shapeFromOutlines } from '../voronoi/shape'
 import type { Polygon } from '../voronoi/geometry'
@@ -73,4 +74,28 @@ describe('what a settings change does to the points', () => {
     // On a millimetre sheet the size stays put.
     expect(planChange(doc(), { dpi: 72 }).next.settings.width).toBe(200)
   })
+})
+
+// 1.17.0. Undone and redone, or reloaded, before its pattern arrived, a design kept the new settings with the old points.
+describe('a design whose pattern is still being made', () => {
+  it('says so until the pattern arrives, through changes that ask for none', () => {
+    const asked = planChange(doc(), { count: 500 }).next
+    expect(asked.unmade).toBe(true)
+    expect(planChange(asked, { lineColor: '#112233' }).next.unmade).toBe(true)
+    expect(planChange(asked, { width: 300 }).next.unmade).toBe(true)
+    expect(planChange(doc(), { lineColor: '#112233' }).next.unmade).toBeFalsy()
+    expect(planChange(doc({ handEdited: true }), { count: 500 }).next.unmade).toBeFalsy()
+  })
+  it('is remembered by the copy kept for a reload, and never by a finished design', () => {
+    expect(parseProject(serializeProject(planChange(doc(), { count: 500 }).next)).unmade).toBe(true)
+    expect(serializeProject(doc({ unmade: false }))).not.toContain('unmade')
+    expect(parseProject(serializeProject(doc())).unmade).toBeUndefined()
+  })
+})
+
+// 1.17.0. A moved picture kept its millimetres while everything round it was scaled, so the cells no longer fitted it.
+it('keeps a picture where it is on a pixel sheet when pixels per inch change', () => {
+  const prev = doc({ settings: { ...DEFAULTS, units: 'px', dpi: 300, pictureX: 30, pictureY: -12, pictureSoftness: 2 } })
+  const { settings } = planChange(prev, { dpi: 100 }).next
+  expect([settings.width, settings.pictureX, settings.pictureY, settings.pictureSoftness].map(v => Math.round(v))).toEqual([600, 90, -36, 6])
 })

@@ -22,6 +22,8 @@ import { PICTURE_ACCEPT, PictureError, readPicture } from './lib/pictureFile'
 import { readSvgOutlines, SvgShapeError } from './lib/svgShape'
 import { formatLength, pixelSize, trimZeros, toUnits, UNIT_LABEL } from './lib/units'
 import { freshDoc, spacingOf, useDesign, type Doc, type Status } from './useDesign'
+import { useBack } from './useBack'
+import { useMedia } from './useMedia'
 import { usePreflight } from './usePreflight'
 import { integrateDensity, densityField } from './voronoi/density'
 import { buildGeometry, patternRegion } from './voronoi/pattern'
@@ -85,6 +87,11 @@ export function App() {
   const [showHelp, setShowHelp] = useState(false)
   const [showQuickStart, setShowQuickStart] = useState(() => storage.get(QUICK_START_KEY) !== '1')
   const [pending, setPending] = useState<Pending | null>(null)
+  // The browser's Back closes a dialog, as Esc does, before it leaves the page.
+  useBack(showHelp, () => setShowHelp(false))
+  useBack(pending !== null, () => setPending(null))
+  // On phones the quick start goes below the sheet: over it, it covers the bars.
+  const phone = useMedia('(max-width: 599px), (max-width: 899px) and (max-height: 500px)')
   const [openError, setOpenError] = useState('')
   // The border and cell count chosen for the last imported shape, so the panels can say what was lowered.
   const [fitted, setFitted] = useState<Fitted | null>(first.fitted)
@@ -487,7 +494,7 @@ export function App() {
     <div className="center">
       <ViewBar tool={activeTool} setTool={setTool} s={s} toggle={toggle} picture={pictureOn} zoom={zoom} onFit={() => stageRef.current?.fit()} onZoom={f => stageRef.current?.zoomBy(f)} />
       <div className="sheet-frame" ref={frameRef}>
-        {showQuickStart && <QuickStart onClose={closeQuickStart} />}
+        {showQuickStart && !phone && <QuickStart onClose={closeQuickStart} />}
       </div>
       <Dock relaxSteps={s.relaxSteps} auto={design.auto} busy={design.busy} canRelax={relaxBlocked}
         onGenerate={generateNew} onRelax={design.relaxOnce} onAuto={design.toggleAuto}
@@ -495,11 +502,16 @@ export function App() {
         canUndo={design.canUndo} canRedo={design.canRedo} onUndo={design.undo} onRedo={design.redo} />
     </div>
 
+    {showQuickStart && phone && <QuickStart onClose={closeQuickStart} />}
+
     <aside className="inspector side-panel glass" aria-label="Measurements">
       <Inspector g={geometry} s={s} count={count} />
     </aside>
 
     {pending && <ConfirmDialog pending={pending} onCancel={() => setPending(null)} />}
-    {showHelp && <HelpDialog onClose={() => setShowHelp(false)} onQuickStart={() => { setShowHelp(false); setShowQuickStart(true) }} />}
+    {showHelp && <HelpDialog onClose={() => setShowHelp(false)} onQuickStart={() => {
+      setShowHelp(false); setShowQuickStart(true)
+      if (phone) window.setTimeout(() => document.querySelector('.quick-start')?.scrollIntoView({ block: 'center' }), 60) // below the sheet there
+    }} />}
   </main>
 }

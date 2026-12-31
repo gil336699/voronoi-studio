@@ -1,6 +1,9 @@
 import { createRoot, type Root } from 'react-dom/client'
 import { App } from './App'
 import './styles.css'
+import { dropStale } from './useBack'
+
+dropStale()
 
 // Reuse the root across hot reloads in development.
 const container = document.getElementById('root') as HTMLElement & { __root?: Root }

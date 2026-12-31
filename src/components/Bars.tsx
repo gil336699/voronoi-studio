@@ -102,7 +102,7 @@ export function Inspector({ g, s, count }: { g: Geometry; s: Settings; count: nu
     ['Size variation', `${(m.evenness * 100).toFixed(1)} %`, 'How much the cell areas differ (coefficient of variation). 0 % means every cell is the same size; random points give about 53 % before relaxing.'],
     holes
       ? ['Narrowest hole', m.holes ? L(m.narrowest) : '—', 'The smallest width across any hole. Check it against your laser kerf or end mill.']
-      : ['Shortest edge', L(m.shortestEdge), 'Very short edges make tiny slivers and corners. Relaxing lengthens them.'],
+      : ['Shortest edge', L(m.shortestEdge), 'A very short edge makes a corner where four cells seem to meet. Long relaxing leaves fewer of them.'],
     ['Cut length', formatLong(cutLength(g, s), s.units), 'Total length of every cut in the Laser SVG and DXF, to estimate laser or plotter time. Sites and Delaunay lines aren’t counted.'],
   ]
   return <section className="measurements" aria-labelledby="measure-title">

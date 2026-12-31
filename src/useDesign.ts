@@ -154,7 +154,7 @@ export function useDesign(initial: () => { doc: Doc; saved: boolean }, onStatus:
       setBusy(true)
       run({ kind: 'generate', settings: docRef.current.settings }).then(result => {
         if (id !== token.current) return
-        apply({ ...docRef.current, points: result.points, handEdited: false, stale: false }, false)
+        apply({ ...docRef.current, points: result.points, handEdited: false, stale: false, unmade: false }, false)
         setCapped(result.capped)
         setSpacing(result.spacing)
         if (result.capped) { status.current({ text: 'Stopped at 20,000 points. Increase the spacing.', warning: true }); cappedShown.current = true }
@@ -171,6 +171,10 @@ export function useDesign(initial: () => { doc: Doc; saved: boolean }, onStatus:
     wanted.current = true
     runQueue()
   }, [runQueue])
+
+  // Go to a design from before, New or a file. One left before its pattern arrived gets it made now.
+  const makeIfMissing = useCallback(() => { if (docRef.current.unmade) regenerate() }, [regenerate])
+  useEffect(makeIfMissing, [makeIfMissing]) // a reload can catch one too
 
   // overEdits: replace hand edits with the new pattern, once the person has agreed to that, in the same Undo step.
   const change = useCallback((patch: Partial<Settings>, key?: string, overEdits = false) => {
@@ -191,7 +195,7 @@ export function useDesign(initial: () => { doc: Doc; saved: boolean }, onStatus:
   const generate = useCallback((seed?: number) => {
     const prev = docRef.current
     const settings = seed === undefined ? prev.settings : { ...prev.settings, seed }
-    apply({ ...prev, settings, handEdited: false, stale: false }, null)
+    apply({ ...prev, settings, handEdited: false, stale: false, unmade: true }, null)
     regenerate()
   }, [apply, regenerate])
 
@@ -230,7 +234,7 @@ export function useDesign(initial: () => { doc: Doc; saved: boolean }, onStatus:
     beforeEdit.current = { doc: before, history, pending }
     setHistory(h => record(h, before, null))
     // A new pattern was on its way: the edits keep the old points, so the changed settings wait to be applied.
-    if (pending) apply({ ...before, stale: true }, false)
+    if (pending) apply({ ...before, stale: true, unmade: false }, false)
   }, [apply, drop, history])
   // Take the latest hand edit back as if it never happened: no Undo step, and Redo is still there.
   const cancelEdit = useCallback(() => {
@@ -266,13 +270,15 @@ export function useDesign(initial: () => { doc: Doc; saved: boolean }, onStatus:
     if (!step) return
     stopAuto(); drop(); setSpacing(0)
     setHistory(step.history); docRef.current = step.state; setDocState(step.state)
-  }, [history, drop, stopAuto])
+    makeIfMissing()
+  }, [history, drop, stopAuto, makeIfMissing])
   const redo = useCallback(() => {
     const step = redoStep(history, docRef.current)
     if (!step) return
     stopAuto(); drop(); setSpacing(0)
     setHistory(step.history); docRef.current = step.state; setDocState(step.state)
-  }, [history, drop, stopAuto])
+    makeIfMissing()
+  }, [history, drop, stopAuto, makeIfMissing])
 
   return {
     doc, change, generate, relaxOnce, toggleAuto, beginEdit, cancelEdit, editPoints, releasePoint, replace, undo, redo, stopAuto,

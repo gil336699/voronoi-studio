@@ -25,6 +25,13 @@ describe('SVG outlines', () => {
     expect(Math.abs(signedArea(rings[0]))).toBeCloseTo(Math.PI * r * r + 2 * r * (2 * r), -1)
   })
 
+  // 1.17.0. It was read at 72 but said 96.
+  it('says 72 for an Illustrator file with a width in percent', () => {
+    const { rings, units } = readSvgOutlines('<!-- Generator: Adobe Illustrator 29.0 --><svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 720 360"><rect width="720" height="360"/></svg>')
+    expect(box(rings[0])[2]).toBeCloseTo(254, 2)
+    expect(units).toBe('illustrator')
+  })
+
   it('reads sizes in millimetres, nested outlines as holes, and skips open lines', () => {
     const { rings, units, open } = readSvgOutlines(fixture('pill-with-hole.svg'))
     expect(units).toBe('file')

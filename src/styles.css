@@ -386,16 +386,24 @@ kbd { display: inline-block; padding: 1px 7px; border-radius: 6px; background: v
   .tab-panel { flex: none; -webkit-mask-image: none; mask-image: none; }
 }
 
-/* Phones: one column, with a tall sheet view. */
+/* Phones: one column, with a tall sheet view, and the quick start below it rather than over it. */
 @media (max-width: 599px) {
-  .studio { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto; grid-template-areas: "brand" "center" "sidebar" "inspector"; }
-  .center { min-height: 78dvh; }
+  .studio { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto auto; grid-template-areas: "brand" "center" "guide" "sidebar" "inspector"; }
+  .studio > .quick-start { grid-area: guide; position: relative; z-index: 1; width: 100%; }
+  /* Tall enough that the sheet isn't squeezed small between its bars, however little of the page the browser shows. */
+  .center { min-height: max(78dvh, 540px); }
   .view-caption { display: none; }
   /* Pinch zooms on phones, so the bar keeps only the fit button. */
   .zoom-step, .floating-bar .bar-divider { display: none; }
   .timeline { flex-wrap: wrap; }
   .timeline-status { order: 5; flex-basis: 100%; padding: 2px 4px 0; }
   .help-card dl div { grid-template-columns: 112px 1fr; }
+}
+
+/* A phone on its side: the quick start goes below the sheet too, as there's no room beside it. */
+@media (min-width: 600px) and (max-width: 899px) and (max-height: 500px) {
+  .studio { grid-template-rows: auto auto auto auto; grid-template-areas: "brand brand" "center center" "guide guide" "sidebar inspector"; }
+  .studio > .quick-start { grid-area: guide; position: relative; z-index: 1; width: 100%; }
 }
 
 /* Larger targets for touch. */
@@ -405,18 +413,12 @@ kbd { display: inline-block; padding: 1px 7px; border-radius: 6px; background: v
   .with-touch { display: block; }
 }
 @media (pointer: coarse) {
-  button { min-height: 40px; }
-  .floating-bar button, .tab-list [role='tab'], .button-row[role='group'] button { min-height: 36px; }
-  .floating-bar .icon-button { width: 36px; min-width: 36px; }
-  select, .number-input { min-height: 36px; }
-  input[type='range'] { height: 36px; }
-  /* Small buttons and rows reach at least the 36 px touch size; icon buttons outside the bars get 40 px. */
-  .icon-button { width: 40px; min-width: 40px; }
-  .floating-bar button, .floating-bar button:has(.compact-label), .transport button:has(.compact-label) { min-width: 36px; width: auto; }
-  .transport button { min-height: 36px; }
-  .transport .icon-button { width: 36px; min-width: 36px; }
-  .seed-row button, .picture-file button, .pair .swap, .inline-number, .switch-row, .more > summary { min-height: 36px; }
-  .pair .swap { width: 36px; min-width: 36px; }
+  /* 44 px, as Apple asks. */
+  button, .transport button, .confirm-actions button, .quick-start button, .floating-bar button, .tab-list [role='tab'], .button-row[role='group'] button,
+  select, .number-input, .seed-row button, .picture-file button, .pair .swap, .inline-number, .switch-row, .color-row, .preflight-row, details > summary { min-height: 44px; }
+  .icon-button, .pair .swap, .transport .icon-button, .floating-bar .icon-button { width: 44px; min-width: 44px; }
+  .floating-bar button, .floating-bar button:has(.compact-label), .transport button:has(.compact-label) { min-width: 44px; width: auto; }
+  input[type='range'] { height: 44px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

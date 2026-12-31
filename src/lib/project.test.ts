@@ -51,6 +51,19 @@ describe('project files', () => {
     expect([odd.kerf, odd.smallestWeb, odd.smallestFeature]).toEqual([5, 0, 0.5])
   })
 
+  // 1.17.0. The limits for typing a size were used on files too: a 60 × 4 mm bar reopened 5 mm high, its cells squashed.
+  it('reopens sizes outside the range for typing as they were', () => {
+    const points = Float64Array.from([1, 1, 50, 3.5])
+    for (const [width, height] of [[60, 4], [8000, 3000], [2, 2]]) {
+      const back = parseProject(serializeProject({ settings: { ...DEFAULTS, width, height, border: 0.2 }, points, handEdited: false }))
+      expect([back.settings.width, back.settings.height]).toEqual([width, height])
+    }
+    // A 60 px sheet at 1,200 pixels per inch, as changing pixels per inch makes it.
+    const small = { ...DEFAULTS, units: 'px' as const, dpi: 1200, width: 1.27, height: 1.27, veinWidth: 0.0125, lineWidth: 0.075 }
+    expect(parseProject(serializeProject({ settings: small, points, handEdited: false })).settings).toEqual(small)
+    expect(sanitizeSettings({ width: 0, height: -3 })).toMatchObject({ width: 5, height: 5 })
+  })
+
   it('clamps out-of-range and wrongly typed settings', () => {
     const s = sanitizeSettings({ width: 1e9, count: -4, units: 'furlongs', lineColor: 'red', showSites: 'yes', cellStyle: 'holes' })
     expect(s.width).toBe(5000)

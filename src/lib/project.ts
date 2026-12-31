@@ -16,8 +16,9 @@ export const SCHEMA = 'voronoi-studio/project'
 export const VERSION = 6
 export const EXTENSION = '.voronoi.json'
 
-export type Design = { settings: Settings; points: Float64Array; handEdited: boolean }
-export type ProjectFile = { schema: typeof SCHEMA; version: number; app: string; savedAt: string; handEdited: boolean; settings: Settings; points: number[]; fitted?: Omit<Fitted, 'shape'> }
+// unmade: the points for these settings are still on their way from the worker, so these are the ones from before.
+export type Design = { settings: Settings; points: Float64Array; handEdited: boolean; unmade?: boolean }
+export type ProjectFile = { schema: typeof SCHEMA; version: number; app: string; savedAt: string; handEdited: boolean; settings: Settings; points: number[]; unmade?: boolean; fitted?: Omit<Fitted, 'shape'> }
 
 export function serializeProject(design: Design, fitted: Fitted | null = null): string {
   // Only while the design still has the shape it's about.
@@ -27,6 +28,8 @@ export function serializeProject(design: Design, fitted: Fitted | null = null): 
     settings: design.settings,
     // A micrometre is far finer than any cutter, and keeps files small.
     points: Array.from(design.points, v => Math.round(v * 1000) / 1000),
+    // Only ever in the copy kept for a reload, so the pattern is made then; Save waits for it.
+    unmade: design.unmade || undefined,
     fitted: about,
   }
   return JSON.stringify(file)
@@ -53,7 +56,7 @@ export function parseProject(text: string, machine?: Pick<Settings, 'kerf' | 'sm
   }
   // Points outside the sheet are pulled onto it.
   const points = Float64Array.from(raw as number[], (v, i) => Math.min(i % 2 ? settings.height : settings.width, Math.max(0, v)))
-  return { settings, points, handEdited: file.handEdited === true, fitted: readFitted(file.fitted, settings) }
+  return { settings, points, handEdited: file.handEdited === true, ...(file.unmade === true && { unmade: true }), fitted: readFitted(file.fitted, settings) }
 }
 
 // A damaged or missing one only means no note about lowered numbers.

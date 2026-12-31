@@ -378,7 +378,7 @@ describe('Ready to cut? 1.13.4: short cuts are a note', () => {
     const one = checkWords({ id: 'shortCuts', count: 1, worst: 0.2, threshold: 0.5, note: true, marks: { spots: [] } }, r, s)
     expect(one.label).toBe('1 cut shorter than the smallest feature')
     expect(one.detail).toBe('Shortest 0.2 mm, under 0.5 mm')
-    expect(one.tip).toBe('This edge is shorter than your smallest feature (0.5 mm), so the laser cuts it as little more than a dot, and the cells around it seem to meet at one corner. Every piece is still cut out; only the look of that corner changes. Relax the pattern (R), or turn on Auto-relax (P), to lengthen it.')
+    expect(one.tip).toBe('This edge is shorter than your smallest feature (0.5 mm), so the laser cuts it as little more than a dot, and the cells around it seem to meet at one corner. Every piece is still cut out; only the look of that corner changes. Auto-relax (P), left on for a while, leaves fewer edges this short.')
     const many = checkWords(find(r.checks, 'shortCuts')!, r, s)
     expect(many.tip).toMatch(/^These edges are shorter than your smallest feature \(0\.5 mm\), so the laser cuts each as little more than a dot.* Every piece is still cut out; only the look of those corners changes\./)
   })
