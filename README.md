@@ -180,6 +180,7 @@ At the end of the Pattern tab. Scatter rice, coins, buttons or pebbles on a plai
 | The camera | It starts only when you press the button, and the browser asks first. The picture is looked at on your device, isn't kept, and the camera goes off when the dialog closes. |
 | What counts | Things that stand out from a plain background, dark or pale. Uneven light is fine. Things that touch are parted where they narrow, so round ones work best. Anything over about an eighth of the picture, such as a hand, is left out, and so are crumbs. In three test photos, it found 24 of 24 touching coins, all 24 worn ancient coins (one of them counted twice), and 14 of 14 sweets. |
 | What doesn't | A patterned table, or things nearly the table's colour: put a sheet of paper under them. Heaps count as fewer things than they are. |
+| Checking it | A dot marks each thing that was found, so a missed one shows. |
 | The sheet | The picture is cut to the proportions of the area cells fill. Things outside an ellipse or an imported shape don't count. |
 
 The nearest earlier work we found is Scott Snibbe's *[Boundary Functions](https://www.snibbe.com/projections/boundaryfunctions)* (1998), where people standing on a floor are the points and the lines between them are projected round their feet. A [teaching tool](https://ieeexplore.ieee.org/document/10024454) for Voronoi diagrams uses pieces of Styrofoam.

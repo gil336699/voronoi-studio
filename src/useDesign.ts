@@ -208,7 +208,7 @@ export function useDesign(initial: () => { doc: Doc; saved: boolean }, onStatus:
     run({ kind: 'relax', settings: before.settings, points: before.points, steps: Math.max(1, before.settings.relaxSteps) }).then(result => {
       if (mine !== token.current) return
       setHistory(h => record(h, before, null))
-      apply({ ...docRef.current, points: result.points }, false)
+      apply({ ...docRef.current, points: result.points, unmade: false }, false)
     }).catch((error: Error) => status.current({ text: `Relaxing failed: ${error.message}`, warning: true }))
       .finally(() => { inFlight.current = null; setBusy(false); runQueue() })
   }, [apply, run, runQueue])
@@ -250,7 +250,7 @@ export function useDesign(initial: () => { doc: Doc; saved: boolean }, onStatus:
   }, [drop, kickAuto, regenerate])
   const editPoints = useCallback((points: Float64Array, holding = -1) => {
     held.current = holding
-    apply({ ...docRef.current, points, handEdited: true }, false)
+    apply({ ...docRef.current, points, handEdited: true, unmade: false }, false)
     if (autoOn.current && autoIdle.current) kickAuto() // settled: the edit starts it relaxing again
   }, [apply, kickAuto])
   // Points from somewhere else, all at once: hand edits, in one Undo step.
@@ -265,7 +265,8 @@ export function useDesign(initial: () => { doc: Doc; saved: boolean }, onStatus:
     setSaved(isSaved ? next : null)
     setCapped(false)
     setSpacing(0) // the panel estimates the spacing until the next pattern reports it
-  }, [apply, drop, stopAuto])
+    makeIfMissing()
+  }, [apply, drop, stopAuto, makeIfMissing])
 
   const undo = useCallback(() => {
     const step = undoStep(history, docRef.current)

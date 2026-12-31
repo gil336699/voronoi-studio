@@ -61,6 +61,7 @@ describe('project files', () => {
     // A 60 px sheet at 1,200 pixels per inch, as changing pixels per inch makes it.
     const small = { ...DEFAULTS, units: 'px' as const, dpi: 1200, width: 1.27, height: 1.27, veinWidth: 0.0125, lineWidth: 0.075 }
     expect(parseProject(serializeProject({ settings: small, points, handEdited: false })).settings).toEqual(small)
+    expect(sanitizeSettings({ width: 9000, pictureX: 7000, pictureY: -7000 })).toMatchObject({ width: 9000, pictureX: 7000, pictureY: -5000 })
     expect(sanitizeSettings({ width: 0, height: -3 })).toMatchObject({ width: 5, height: 5 })
   })
 

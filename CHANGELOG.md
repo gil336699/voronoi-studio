@@ -4,7 +4,7 @@
 
 **An experiment: Throw a handful**
 
-- **Make a pattern with real things.** Scatter rice, coins or buttons on a plain table, press **Throw a handful…** at the end of the Pattern tab, and point your camera at them. Each thing becomes a cell, drawn over your table, and when you move a thing the cells follow. **Use these cells** makes it your design, to relax, style and cut like any other. One Undo takes it back.
+- **Make a pattern with real things.** Scatter rice, coins or buttons on a plain table, press **Throw a handful…** at the end of the Pattern tab, and point your camera at them. Each thing becomes a cell, drawn over your table with a dot on what was found, and when you move a thing the cells follow. **Use these cells** makes it your design, to relax, style and cut like any other. One Undo takes it back.
 - No camera? Choose a photo instead. The camera starts only when you ask for it, and its picture stays on your device.
 
 **Fixed**
@@ -14,7 +14,7 @@
 - **A moved picture stays in its place on a pixel sheet** when you change the pixels per inch. It jumped, and its softness changed.
 - **Back closes a dialog.** The browser's Back button left the page.
 - **Phones.** The quick start covered up to six buttons. It's now below the sheet. Buttons, fields and sliders are 44 px tall on touch screens, up from 36.
-- **Tab stays inside dialogs in Safari.**
+- **Tab stays inside dialogs in Safari**, also after a click.
 - An Illustrator file with its width in percent was read at 72 units per inch, but the Sheet tab said 96.
 - Wording that wasn't right: relaxing leaves fewer very short edges, but doesn't lengthen each one; relaxing can bring points a little closer than the minimum spacing; **Waves** counts waves in the length of the sheet's longer side; a hole outline that crosses itself isn't cut twice; and only many, not all, of the cells are too small when the app lowers their number.
 - Checked in Chrome and in WebKit, the engine Safari uses, by mouse and by touch. There are 228 tests, 9 of them new. The part that makes patterns is unchanged.

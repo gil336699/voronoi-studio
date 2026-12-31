@@ -17,18 +17,22 @@ export function Modal({ role = 'dialog', labelledBy, describedBy, label, onClose
     first?.focus()
     return () => opener?.focus()
   }, [])
-  const trapTab = (event: React.KeyboardEvent) => {
-    if (event.key !== 'Tab' || !card.current) return
-    const items = [...card.current.querySelectorAll<HTMLElement>('button, [href], input:not([hidden]), select, textarea')]
-    if (!items.length) return
-    // Moved here rather than by the browser: Safari's Tab passes over buttons, and so out of the dialog.
-    event.preventDefault()
-    const at = items.indexOf(document.activeElement as HTMLElement)
-    items[(at + (event.shiftKey ? (at < 0 ? 0 : -1) : 1) + items.length) % items.length].focus()
-  }
+  // Tab goes round inside the dialog. It's moved here rather than by the browser, and from anywhere on the page: Safari's
+  // Tab passes over buttons, its clicks leave them without the focus, and a button can go away while it has it.
+  useEffect(() => {
+    const tab = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab' || !card.current) return
+      event.preventDefault()
+      const items = [...card.current.querySelectorAll<HTMLElement>('button, [href], input:not([hidden]), select, textarea')]
+      const at = items.indexOf(document.activeElement as HTMLElement)
+      items[(at + (event.shiftKey ? (at < 0 ? 0 : -1) : 1) + items.length) % items.length]?.focus()
+    }
+    window.addEventListener('keydown', tab, true)
+    return () => window.removeEventListener('keydown', tab, true)
+  }, [])
   return <div className="help-backdrop" role="presentation" onClick={onClose}>
     <div ref={card} className="help-card" role={role} aria-modal="true" aria-labelledby={labelledBy} aria-describedby={describedBy}
-      aria-label={label} onKeyDown={trapTab} onClick={event => event.stopPropagation()}>
+      aria-label={label} onClick={event => event.stopPropagation()}>
       {children}
     </div>
   </div>

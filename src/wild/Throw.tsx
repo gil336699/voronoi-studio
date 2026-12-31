@@ -18,7 +18,7 @@ const LOOK_LIVE = 420, LOOK_PHOTO = 640 // px along the longer side of what's se
 const PAUSE = 110 // ms between looks
 
 type Mode = 'start' | 'asking' | 'live' | 'photo'
-type Look = { points: Float64Array; outside: number; things: number }
+type Look = { points: Float64Array; outside: number; things: number; cropped: boolean }
 
 const waitFor = (video: HTMLVideoElement) => video.readyState >= 2 && video.videoWidth > 0
 
@@ -32,6 +32,7 @@ export function Throw({ settings: s, onUse, onClose }: { settings: Settings; onU
   const picker = useRef<HTMLInputElement>(null)
   const stream = useRef<MediaStream | null>(null)
   const open = useRef(true)
+  const starting = useRef(false) // the camera was asked for and isn't on yet
   const asked = useRef(0) // the latest camera asked for, or photo opened; older ones that arrive late are dropped
 
   // The picture covers the area cells fill, cut to its proportions. With an imported shape, things outside it don't count.
@@ -90,8 +91,13 @@ export function Throw({ settings: s, onUse, onClose }: { settings: Settings; onU
       // A pale line round the coloured one, so it shows on any table.
       ctx.lineWidth = 5 * px; ctx.strokeStyle = 'rgba(255, 255, 255, .8)'; ctx.stroke()
       ctx.lineWidth = 2 * px; ctx.strokeStyle = s.lineColor; ctx.stroke()
+      // A dot on each thing that was found, so one that was missed shows.
+      ctx.beginPath()
+      for (let i = 0; i < points.length; i += 2) { ctx.moveTo(points[i] + 3 * px, points[i + 1]); ctx.arc(points[i], points[i + 1], 3 * px, 0, Math.PI * 2) }
+      ctx.lineWidth = 2.5 * px; ctx.strokeStyle = 'rgba(255, 255, 255, .9)'; ctx.stroke()
+      ctx.fillStyle = s.lineColor; ctx.fill()
     }
-    setLook({ points, outside, things: busy ? -1 : things.length })
+    setLook({ points, outside, things: busy ? -1 : things.length, cropped: sx > iw * 0.02 || sy > ih * 0.02 })
   }, [area, high, s, wide])
 
   // Looks again and again while the camera is on.
@@ -109,7 +115,7 @@ export function Throw({ settings: s, onUse, onClose }: { settings: Settings; onU
 
   const startCamera = async (device?: string) => {
     const mine = ++asked.current
-    stop(); setProblem(''); setLook(null); seen.current = []; setMode('asking')
+    stop(); setProblem(''); setLook(null); seen.current = []; starting.current = true; setMode('asking')
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw new DOMException('', 'NotFoundError')
       const got = await navigator.mediaDevices.getUserMedia({ audio: false, video: { width: { ideal: 1280 }, ...(device ? { deviceId: { exact: device } } : { facingMode: { ideal: 'environment' } }) } })
@@ -120,12 +126,12 @@ export function Throw({ settings: s, onUse, onClose }: { settings: Settings; onU
       v.srcObject = got
       await v.play()
       if (!open.current || mine !== asked.current) return
-      setMode('live')
+      starting.current = false; setMode('live')
       const all = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput' && d.deviceId).map(d => d.deviceId)
       if (open.current) setCameras(all)
     } catch (error) {
       if (!open.current || mine !== asked.current) return
-      stop(); setMode('start')
+      starting.current = false; stop(); setMode('start')
       const name = error instanceof DOMException ? error.name : ''
       setProblem(name === 'NotAllowedError' ? 'This page may not use the camera. Allow it in the browser’s settings for this site, or choose a photo.'
         : name === 'NotFoundError' || name === 'OverconstrainedError' ? 'No camera was found. Take a photo with your phone and choose it here.'
@@ -144,11 +150,14 @@ export function Throw({ settings: s, onUse, onClose }: { settings: Settings; onU
     try {
       photo = await openPicture(file)
       if (!open.current || mine !== asked.current) return
-      stop(); seen.current = []
+      starting.current = false; stop(); seen.current = []
       flushSync(() => setMode('photo')) // the canvas has to be on the page to know its size
       show(photo.image, photo.width, photo.height, false)
     } catch (error) {
-      if (open.current && mine === asked.current) setProblem(error instanceof PictureError ? error.message : `${file.name} could not be read as a picture.`)
+      if (!open.current || mine !== asked.current) return
+      // The camera being started was given up for this photo.
+      if (starting.current) { starting.current = false; stop(); setMode('start') }
+      setProblem(error instanceof PictureError ? error.message : `${file.name} could not be read as a picture.`)
     } finally { photo?.close?.() }
   }
 
@@ -157,12 +166,12 @@ export function Throw({ settings: s, onUse, onClose }: { settings: Settings; onU
   const words = !looking ? '' : !look ? 'Looking for things…'
     : look.things < 0 ? 'This table has too much of a pattern. Try a plain sheet of paper under your things.'
       : n < 2 ? `${n ? 'One thing' : 'Nothing'} found${look.outside ? ' inside the sheet' : ''}. Lay a few things apart on a plain table or a sheet of paper.`
-        : `${n.toLocaleString()} things, ${n.toLocaleString()} cells.${look.outside ? ` ${look.outside.toLocaleString()} more ${look.outside === 1 ? 'is' : 'are'} outside the sheet.` : ''}${mode === 'live' ? ' Move them by hand, and the cells follow.' : ''}`
+        : `${n.toLocaleString()} things, ${n.toLocaleString()} cells.${look.outside ? ` ${look.outside.toLocaleString()} more ${look.outside === 1 ? 'is' : 'are'} outside the sheet.` : ''}${mode === 'live' ? ' Move them by hand, and the cells follow.' : look.cropped ? ' The photo is cropped to the sheet.' : ''} Missing some? Put plain paper under them.`
 
   return <Modal labelledBy="throw-title" describedBy="throw-about" onClose={onClose}>
     <div className="throw-view">
       <h2 id="throw-title">Throw a handful</h2>
-      {!looking && <p id="throw-about" className="hint">Scatter rice, coins or buttons on a plain table. Each thing becomes a cell, and gets the space that’s nearer to it than to anything else. The camera’s picture stays on this device.</p>}
+      {!looking && <p id="throw-about" className="hint">Scatter rice, coins or buttons on a plain table. Each one becomes a cell. The camera’s picture stays on this device.</p>}
       <video ref={video} className="visually-hidden" muted playsInline aria-hidden="true" />
       <canvas ref={canvas} hidden={!looking} role="img" aria-label="Your table, with the cells between the things on it"
         style={{ aspectRatio: `${wide} / ${high}`, width: `min(100%, calc(52dvh * ${wide / high}))` }} />

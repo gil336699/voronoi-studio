@@ -91,7 +91,7 @@ export function App() {
   useBack(showHelp, () => setShowHelp(false))
   useBack(pending !== null, () => setPending(null))
   // On phones the quick start goes below the sheet: over it, it covers the bars.
-  const phone = useMedia('(max-width: 599px), (max-width: 899px) and (max-height: 500px)')
+  const phone = useMedia('(max-width: 599px), (max-width: 999px) and (max-height: 500px)')
   // The experiment Throw a handful (Pattern tab): its code loads when it's opened.
   const [Throw, setThrow] = useState<{ View: typeof import('./wild/Throw').Throw } | null>(null)
   useBack(Throw !== null, () => setThrow(null))
@@ -223,8 +223,14 @@ export function App() {
     }
   }
 
+  // A message about what's undone isn't true any more. Warnings stay.
+  const undo = () => { setStatus(prev => (prev?.warning || prev?.reading ? prev : null)); design.undo() }
+
   const openThrow = async () => {
-    try { const { Throw: View } = await import('./wild/Throw'); setThrow({ View }) } catch {
+    try {
+      const { Throw: View } = await import('./wild/Throw')
+      if (!document.querySelector('[aria-modal]')) setThrow({ View }) // unless another dialog was opened while it loaded
+    } catch {
       setStatus({ text: 'The experiment couldn’t be loaded. Check your connection, or reload the page: your design comes back.', warning: true })
     }
   }
@@ -232,6 +238,7 @@ export function App() {
     setThrow(null)
     design.placePoints(points)
     setStatus({ text: `${(points.length / 2).toLocaleString()} cells from your table. Undo brings back the pattern from before.` })
+    document.querySelector('.stage')?.scrollIntoView({ block: 'start' }) // on phones and tablets it's above the panel
   }
 
   // An SVG outline becomes the sheet. A new shape means a new pattern, so hand edits are confirmed first.
@@ -415,7 +422,7 @@ export function App() {
       }
       if (mod && key === 'o') { openProject(); return }
       if (typing) return
-      if (mod && key === 'z') { event.preventDefault(); if (event.shiftKey) design.redo(); else design.undo(); return }
+      if (mod && key === 'z') { event.preventDefault(); if (event.shiftKey) design.redo(); else undo(); return }
       if (mod && key === 'y') { event.preventDefault(); design.redo(); return }
       if (mod || event.altKey) return
       if (key === 'g') generateNew()
@@ -514,7 +521,7 @@ export function App() {
       <Dock relaxSteps={s.relaxSteps} auto={design.auto} busy={design.busy} canRelax={relaxBlocked}
         onGenerate={generateNew} onRelax={design.relaxOnce} onAuto={design.toggleAuto}
         status={statusText} spoken={status?.spoken ?? statusText} warning={Boolean(status?.warning) || (!status && !design.busy && noRoom)}
-        canUndo={design.canUndo} canRedo={design.canRedo} onUndo={design.undo} onRedo={design.redo} />
+        canUndo={design.canUndo} canRedo={design.canRedo} onUndo={undo} onRedo={design.redo} />
     </div>
 
     {showQuickStart && phone && <QuickStart onClose={closeQuickStart} />}

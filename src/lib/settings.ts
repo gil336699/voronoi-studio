@@ -129,6 +129,11 @@ export function sanitizeSettings(raw: unknown): Settings {
       if ((CHOICES[key as keyof typeof CHOICES] as readonly string[]).includes(value as string)) out[key] = value
     } else if (typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)) out[key] = value.toLowerCase()
   }
+  // A picture can be moved by up to the sheet's own size.
+  for (const [key, side] of [['pictureX', 'width'], ['pictureY', 'height']] as const) {
+    const value = source[key], most = Math.max(RANGES[key][1], out[side] as number)
+    if (typeof value === 'number' && Number.isFinite(value)) out[key] = Math.min(most, Math.max(-most, value))
+  }
   // A custom sheet without its outline can't be drawn, so it becomes a rectangle.
   if (out.shape === 'custom' && !out.customShape) out.shape = 'rect'
   // The same goes for a Picture gradient without its picture.
