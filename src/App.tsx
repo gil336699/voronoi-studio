@@ -92,6 +92,9 @@ export function App() {
   useBack(pending !== null, () => setPending(null))
   // On phones the quick start goes below the sheet: over it, it covers the bars.
   const phone = useMedia('(max-width: 599px), (max-width: 899px) and (max-height: 500px)')
+  // The experiment Throw a handful (Pattern tab): its code loads when it's opened.
+  const [Throw, setThrow] = useState<{ View: typeof import('./wild/Throw').Throw } | null>(null)
+  useBack(Throw !== null, () => setThrow(null))
   const [openError, setOpenError] = useState('')
   // The border and cell count chosen for the last imported shape, so the panels can say what was lowered.
   const [fitted, setFitted] = useState<Fitted | null>(first.fitted)
@@ -220,6 +223,17 @@ export function App() {
     }
   }
 
+  const openThrow = async () => {
+    try { const { Throw: View } = await import('./wild/Throw'); setThrow({ View }) } catch {
+      setStatus({ text: 'The experiment couldn’t be loaded. Check your connection, or reload the page: your design comes back.', warning: true })
+    }
+  }
+  const useThrown = (points: Float64Array) => {
+    setThrow(null)
+    design.placePoints(points)
+    setStatus({ text: `${(points.length / 2).toLocaleString()} cells from your table. Undo brings back the pattern from before.` })
+  }
+
   // An SVG outline becomes the sheet. A new shape means a new pattern, so hand edits are confirmed first.
   const replaceEdits = (run: () => void) => guard(doc.handEdited, {
     title: 'Replace your edited points?', confirm: 'Use the new shape',
@@ -305,6 +319,7 @@ export function App() {
       const file = event.dataTransfer?.files[0]
       if (!file) return
       event.preventDefault()
+      if (Throw) return // its own picture is chosen there
       if (/\.svg$/i.test(file.name) || file.type === 'image/svg+xml') setPending({
         title: `Use ${file.name} as…`, confirm: 'Sheet shape', confirmTip: 'Its outline becomes the sheet, with shapes inside it as holes.',
         body: 'As the sheet shape, its outline becomes the sheet. As a density picture, cells get smaller where the drawing is dark.',
@@ -385,11 +400,11 @@ export function App() {
       // Esc does one thing: closes a dialog, or leaves a number box, or else goes back to Move and clears a pinned
       // Ready to cut? row. (Before 1.13.3 closing a dialog also cleared the pinned row.)
       if (event.key === 'Escape') {
-        if (pending || showHelp) { setShowHelp(false); setPending(null); return }
+        if (pending || showHelp || Throw) { setShowHelp(false); setPending(null); setThrow(null); return }
         if (typing) { if (target instanceof HTMLElement) target.blur(); return }
         setTool('move'); setPinnedCheck(null); return
       }
-      if (pending || showHelp) return
+      if (pending || showHelp || Throw) return
       // Holding a key repeats it. That's for zooming and undoing; the rest act once per press.
       if (event.repeat && !['+', '=', '-', '_', 'z', 'y'].includes(key)) return
       if (mod && key === 's') {
@@ -459,7 +474,7 @@ export function App() {
       <TabPanel idBase="design" id="pattern" value={tab}>
         <PatternPanel s={s} change={design.change} stale={doc.stale} onApply={applySettings} actualCount={count}
           autoSpacingValue={design.spacing || autoSpacingFor(s)} exactSpacing={exactSpacing} capped={design.capped} onShuffle={generateNew} onChoosePicture={choosePicture} onImportVeins={importVeins}
-          cellChoice={cellChoice} onCells={chooseCells} />
+          cellChoice={cellChoice} onCells={chooseCells} onThrow={() => void openThrow()} />
       </TabPanel>
       <TabPanel idBase="design" id="sheet" value={tab}><SheetPanel s={s} change={changeSheet} onImportShape={importShape} noRoom={noRoom}
         lowered={loweredBorder} cellChoice={cellChoice} onCells={chooseCells} /></TabPanel>
@@ -509,6 +524,7 @@ export function App() {
     </aside>
 
     {pending && <ConfirmDialog pending={pending} onCancel={() => setPending(null)} />}
+    {Throw && <Throw.View settings={s} onUse={useThrown} onClose={() => setThrow(null)} />}
     {showHelp && <HelpDialog onClose={() => setShowHelp(false)} onQuickStart={() => {
       setShowHelp(false); setShowQuickStart(true)
       if (phone) window.setTimeout(() => document.querySelector('.quick-start')?.scrollIntoView({ block: 'center' }), 60) // below the sheet there

@@ -19,11 +19,12 @@ export function Modal({ role = 'dialog', labelledBy, describedBy, label, onClose
   }, [])
   const trapTab = (event: React.KeyboardEvent) => {
     if (event.key !== 'Tab' || !card.current) return
-    const items = [...card.current.querySelectorAll<HTMLElement>('button, [href], input, select, textarea')]
+    const items = [...card.current.querySelectorAll<HTMLElement>('button, [href], input:not([hidden]), select, textarea')]
     if (!items.length) return
-    const first = items[0], last = items[items.length - 1]
-    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
-    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
+    // Moved here rather than by the browser: Safari's Tab passes over buttons, and so out of the dialog.
+    event.preventDefault()
+    const at = items.indexOf(document.activeElement as HTMLElement)
+    items[(at + (event.shiftKey ? (at < 0 ? 0 : -1) : 1) + items.length) % items.length].focus()
   }
   return <div className="help-backdrop" role="presentation" onClick={onClose}>
     <div ref={card} className="help-card" role={role} aria-modal="true" aria-labelledby={labelledBy} aria-describedby={describedBy}

@@ -1,0 +1,7 @@
+/* The experiment Throw a handful: a dialog wide enough to see the table in. */
+.help-card:has(.throw-view) { width: min(620px, 100%); }
+.throw-view canvas:not([hidden]) { display: block; margin: 0 auto; max-width: 100%; border-radius: var(--r-group); background: var(--well); }
+.throw-view .hint { margin-top: 0; }
+.throw-view .throw-count { min-height: 2.8em; margin-top: 10px; text-align: center; color: var(--label); }
+.throw-view .confirm-actions { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+@media (max-width: 599px) { .throw-view .confirm-actions .primary { grid-column: 1 / -1; } }

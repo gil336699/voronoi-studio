@@ -8,7 +8,7 @@ Voronoi Studio is a browser app for designing Voronoi patterns to make things wi
 
 [Watch the demo as a video](https://github.com/gil336699/voronoi-studio/releases/download/v1.1.0/voronoi-studio-demo.mp4) (MP4, 1920 × 1200, 22 seconds).
 
-Everything runs in your browser. Your designs, files and pictures stay on your computer.
+Everything runs in your browser. Your designs, files, pictures and what the camera sees stay on your computer.
 
 ## Run
 
@@ -170,6 +170,20 @@ Long cells leave long, thin webs between them, so a stretched panel is stiffer a
 
 **Walls follow cell size** (Style tab) thins the web between smaller cells, as a wing's veins thin out where its cells are small: at 100 %, cells half as wide get a web half as thick, down to 15 %. In Lines style it varies the line width in the view, PNG and artwork SVG; laser files keep hairlines.
 
+### Throw a handful (experiment)
+
+At the end of the Pattern tab. Scatter rice, coins, buttons or pebbles on a plain table, and each one becomes a cell. Press **Throw a handful…**, then **Use the camera**: the cells are drawn over your table, and follow when you move a thing by hand. **Use these cells** makes them the design. Without a camera, or on a laptop, **Choose a photo…** does the same with a picture.
+
+| What | How it works |
+| --- | --- |
+| What you get | Points, like ones placed by hand, in one Undo step. Relax them, style them, save them and cut them as usual. The sheet, border, style, veins and stretch stay as they are. |
+| The camera | It starts only when you press the button, and the browser asks first. The picture is looked at on your device, isn't kept, and the camera goes off when the dialog closes. |
+| What counts | Things that stand out from a plain background, dark or pale. Uneven light is fine. Things that touch are parted where they narrow, so round ones work best. Anything over about an eighth of the picture, such as a hand, is left out, and so are crumbs. In three test photos, it found 24 of 24 touching coins, all 24 worn ancient coins (one of them counted twice), and 14 of 14 sweets. |
+| What doesn't | A patterned table, or things nearly the table's colour: put a sheet of paper under them. Heaps count as fewer things than they are. |
+| The sheet | The picture is cut to the proportions of the area cells fill. Things outside an ellipse or an imported shape don't count. |
+
+The nearest earlier work we found is Scott Snibbe's *[Boundary Functions](https://www.snibbe.com/projections/boundaryfunctions)* (1998), where people standing on a floor are the points and the lines between them are projected round their feet. A [teaching tool](https://ieeexplore.ieee.org/document/10024454) for Voronoi diagrams uses pieces of Styrofoam.
+
 ### Ready to cut?
 
 The File tab checks the cut files against your machine before you export. Give it your laser's **Kerf** and your material's **Smallest web** and **Smallest feature** (0.15, 1 and 0.5 mm to start). They're saved with the project, shown in the sheet's unit, and kept when you press New or open a project saved before 1.13.
@@ -251,7 +265,7 @@ Exports and Save use the system save dialog where the browser has one, and downl
 | 1, 2, 3, 4 | Sites, edges or holes, Delaunay, picture |
 | ⌘Z, ⇧⌘Z | Undo, redo |
 | ⌘S, ⌘O | Save, open project |
-| Esc | Close a dialog, leave a number box, clear a pinned Ready to cut? row, or go back to Move |
+| Esc | Close a dialog (the browser's Back does too), leave a number box, clear a pinned Ready to cut? row, or go back to Move |
 | ? | Shortcuts and quick start |
 
 On Windows and Linux, use Ctrl for ⌘. Space pans, as in most design tools, rather than running the main action. On a button you've reached with Tab, it presses the button.
@@ -267,6 +281,7 @@ On Windows and Linux, use Ctrl for ⌘. Space pans, as in most design tools, rat
 - **Veins.** Wing veins are streamlines of a harmonic field: 1 in a small disc at the start, relaxed to Laplace's equation (SOR on a 200-cell grid). The edge nearest the start (30 % of the way out) is a wall the flow runs along, and the rest is where it leaves, so veins run beside the edge near their start and fan out to the far edges. Veins are traced from evenly spaced points on the far edges back toward the start; one that comes within a few grid steps of a vein already drawn joins it, a little nearer the start, so it branches at a shallow angle. Leaf veins use the method of Runions et al., *Modeling and visualization of leaf venation patterns*, 2005, known as space colonization since their 2007 paper on trees. It's set up at the proportions of Jason Webb's "bounds" experiment. Attractors fill the leaf densely, blue noise 1/75 of its size apart. Veins grow from the start in short steps of 1/140 of the size, each toward the attractors within 1/23 of the size that have no nearer vein, with a little jitter. An attractor goes once a vein comes within a step of it. That grows a dense, smooth tree, the same for every count, so changing Vein ends adds or removes branches of the same veins. The pattern adds the branches that feed the most tips one at a time, the longer first of two that feed as many, until there are exactly Vein ends of them. (Before 1.13.1 it kept every branch over a tips threshold, so the count moved in jumps, and once the threshold reached the twigs some 500 came in at once.) Each carries on along its own heaviest branch to where growth stopped, then curves the last few millimetres to the edge, so its regions close. If another vein is in its way, it stops where it meets it and joins it there, kept as a point in that vein once both are smoothed, so veins never cross. Widths follow Webb's canalization: each point is as thick as its longest run to a tip, so veins taper all along their length, from Vein width at the start to the narrowest Taper allows. Veins are smoothed (neighbour averaging, then Chaikin corner cutting) with their ends fixed, so joins stay joined. With loops, a third of the count (plus two) are main veins, and loops grow between them by closed venation. Sources scattered between the main veins pull on their relative neighbourhood of vein points: a point counts unless another point is nearer both it and the source. So veins from two main veins head for one source, and once all of them have arrived they join there, closing a loop. Loops never join a main vein to itself, ends left inside are trimmed back, and each join is kept as a point in the main vein it meets. Imported veins narrow the way Wing veins do. The lines are sampled every 1/400 of the sheet and joined wherever they meet: an end on another line, two lines crossing, or lines close enough that their strips touch. Each point's width comes from its shortest path over the lines (Dijkstra) to the point nearest Start from, and a group of lines that touches no other starts at its own point nearest the start, as far along as that point is from it. Veins become strips (Clipper2 offsets, simplified to 10 µm) taken out of the pattern; each piece left is filled, relaxed and clipped on its own.
 - **Holes.** A convex cell is shrunk by half the web plus the corner radius, then grown back by the radius with arcs. That gives exact round corners with no self-intersections. Small cells get the largest radius that fits. Cells are convex except with a field stretch, where 3–4 % come out slightly concave, and where an imported outline clips them. Those go through Clipper2's offsets instead. A cell with a narrow waist becomes two holes there; the largest stays as it is, and the others are cut back until a full web is left between them.
 - **Imported shapes.** [Clipper2](https://github.com/PolyClipping/Clipper2), through [clipper2-ts](https://github.com/countertype/clipper2-ts), merges the outlines (even-odd), shrinks them by the border with round corners, and clips the cells that cross the outline. A grid of the outline's edges makes "is this point inside?" fast enough for Poisson-disk sampling. Cells wholly inside keep the exact method above; clipped cells can be concave, so their holes come from Clipper's offsets, with rounded corners drawn as short segments within 5 µm.
+- **Things on a table.** For Throw a handful, a smooth background colour (a quadratic surface for each of red, green and blue) is fitted to the picture from its edges inward, leaving out what differs from it. What stands out is a thing, cut off at half its own contrast, so soft shadows go. Each pixel's depth inside its blob is measured, and two peaks are two things when the neck between them is under 72 % of the smaller one's depth. A ring counts once.
 - **Determinism.** A seeded random generator (mulberry32) makes every pattern repeatable from its seed and settings.
 - **Background work.** Making and relaxing points runs in a Web Worker, so the page stays responsive.
 
@@ -382,6 +397,8 @@ src/
   lib/                 settings, units, presets, project files, history, rendering, SVG import and export, DXF, change rules, picture files, Ready to cut? checks
   voronoi/             the engine, free of React: geometry, regions, imported shapes, seeding, density, pictures, diagram, relaxation, holes
   worker/              the Web Worker and its client
+  wild/                the experiment Throw a handful, loaded only when it's opened
+  useBack.ts           the browser's Back closes what's open
   *.test.ts            tests sit next to the code they test
 test-fixtures/         sample projects (one that leaves no hole, for the cut-file rule) and SVG shapes the tests open
 local/                 QA probes and scratch files, not committed

@@ -253,6 +253,8 @@ export function useDesign(initial: () => { doc: Doc; saved: boolean }, onStatus:
     apply({ ...docRef.current, points, handEdited: true }, false)
     if (autoOn.current && autoIdle.current) kickAuto() // settled: the edit starts it relaxing again
   }, [apply, kickAuto])
+  // Points from somewhere else, all at once: hand edits, in one Undo step.
+  const placePoints = useCallback((points: Float64Array) => { stopAuto(); beginEdit(); editPoints(points) }, [stopAuto, beginEdit, editPoints])
   const releasePoint = useCallback(() => { held.current = -1 }, [])
 
   // Replace the whole design, for New and Open. Undo can still return to the previous one.
@@ -281,7 +283,7 @@ export function useDesign(initial: () => { doc: Doc; saved: boolean }, onStatus:
   }, [history, drop, stopAuto, makeIfMissing])
 
   return {
-    doc, change, generate, relaxOnce, toggleAuto, beginEdit, cancelEdit, editPoints, releasePoint, replace, undo, redo, stopAuto,
+    doc, change, generate, relaxOnce, toggleAuto, beginEdit, cancelEdit, editPoints, placePoints, releasePoint, replace, undo, redo, stopAuto,
     canUndo: history.past.length > 0, canRedo: history.future.length > 0,
     unsaved: doc !== saved, markSaved: (what: Doc) => setSaved(what),
     busy, auto, capped, spacing,

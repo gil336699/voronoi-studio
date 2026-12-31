@@ -1,5 +1,24 @@
 # Voronoi Studio Changelog
 
+## 1.17.0 2026-12-31
+
+**An experiment: Throw a handful**
+
+- **Make a pattern with real things.** Scatter rice, coins or buttons on a plain table, press **Throw a handful…** at the end of the Pattern tab, and point your camera at them. Each thing becomes a cell, drawn over your table, and when you move a thing the cells follow. **Use these cells** makes it your design, to relax, style and cut like any other. One Undo takes it back.
+- No camera? Choose a photo instead. The camera starts only when you ask for it, and its picture stays on your device.
+
+**Fixed**
+
+- **Imported shapes keep their size.** A shape under 5 mm or over 5 m on one side changed size when its project was reopened or the page reloaded: a 60 × 4 mm bar came back 5 mm high, with its cells squashed. Projects saved from such shapes hold the right size and now open with it, unless they were reopened and saved again since.
+- **Undo, Redo and reload always bring the right pattern.** Undoing, redoing or reloading while a new pattern was still being made left the new settings with the old points, such as 9,500 cells asked for and 300 shown.
+- **A moved picture stays in its place on a pixel sheet** when you change the pixels per inch. It jumped, and its softness changed.
+- **Back closes a dialog.** The browser's Back button left the page.
+- **Phones.** The quick start covered up to six buttons. It's now below the sheet. Buttons, fields and sliders are 44 px tall on touch screens, up from 36.
+- **Tab stays inside dialogs in Safari.**
+- An Illustrator file with its width in percent was read at 72 units per inch, but the Sheet tab said 96.
+- Wording that wasn't right: relaxing leaves fewer very short edges, but doesn't lengthen each one; relaxing can bring points a little closer than the minimum spacing; **Waves** counts waves in the length of the sheet's longer side; a hole outline that crosses itself isn't cut twice; and only many, not all, of the cells are too small when the app lowers their number.
+- Checked in Chrome and in WebKit, the engine Safari uses, by mouse and by touch. There are 228 tests, 9 of them new. The part that makes patterns is unchanged.
+
 ## 1.16.2 2026-12-28
 
 - **The caption over the sheet fits touch screens.** On tablets, and on a phone held sideways, it said "Alt-click to add · Shift-click to erase · Space+drag to pan · Scroll to zoom", which needs a mouse and keys. By touch it now says what fingers do with each tool, such as "Tap inside the border to add a cell · Two fingers pan and zoom". With a mouse it says what it did before. Phones held upright still show no caption.

@@ -43,7 +43,7 @@ export function pictureKind(head: Uint8Array, name: string, type: string): Pictu
   return 'unknown'
 }
 
-type Source = { image: CanvasImageSource; width: number; height: number; close?: () => void }
+export type Source = { image: CanvasImageSource; width: number; height: number; close?: () => void }
 
 const bitmap = (b: ImageBitmap): Source => ({ image: b, width: b.width, height: b.height, close: () => b.close() })
 
@@ -166,8 +166,12 @@ export function toGray(source: Source): { gray: Uint8Array; width: number; heigh
   return { gray, width, height }
 }
 
+const kindOf = async (file: File) => pictureKind(new Uint8Array(await file.slice(0, 64).arrayBuffer()), file.name, file.type)
+// Any picture the app can read, in colour, to draw on a canvas. Call close when done with it.
+export const openPicture = async (file: File): Promise<Source> => decode(file, await kindOf(file))
+
 export async function readPicture(file: File): Promise<DensityPicture> {
-  const kind = pictureKind(new Uint8Array(await file.slice(0, 64).arrayBuffer()), file.name, file.type)
+  const kind = await kindOf(file)
   const source = await decode(file, kind)
   try {
     const { gray, width, height } = toGray(source)

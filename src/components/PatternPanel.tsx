@@ -82,10 +82,10 @@ const FIELD_HINT: Record<Exclude<FieldKind, 'fixed'>, string> = {
 const size = (w: number, h: number) => `${w.toLocaleString()} × ${h.toLocaleString()} px`
 
 // Memoised: the panel only re-renders when its own props change, not on every relax step.
-export const PatternPanel = memo(function PatternPanel({ s, change, stale, onApply, actualCount, autoSpacingValue, exactSpacing, capped, onShuffle, onChoosePicture, onImportVeins, cellChoice, onCells }: {
+export const PatternPanel = memo(function PatternPanel({ s, change, stale, onApply, actualCount, autoSpacingValue, exactSpacing, capped, onShuffle, onChoosePicture, onImportVeins, cellChoice, onCells, onThrow }: {
   s: Settings; change: Change; stale: boolean; onApply: () => void; actualCount: number; autoSpacingValue: number
   exactSpacing: () => number; capped: boolean; onShuffle: () => void; onChoosePicture: () => void; onImportVeins: () => void
-  cellChoice: CellChoice | null; onCells: (count: number) => void
+  cellChoice: CellChoice | null; onCells: (count: number) => void; onThrow: () => void
 }) {
   const [countNote, setCountNote] = useNote()
   const grid = s.placement === 'hex' || s.placement === 'square'
@@ -265,6 +265,11 @@ export const PatternPanel = memo(function PatternPanel({ s, change, stale, onApp
       <SliderField label="Steps when generating" value={s.relaxSteps} min={RANGES.relaxSteps[0]} max={RANGES.relaxSteps[1]}
         tip="Lloyd relaxation steps applied to each new pattern, and by each press of Relax." onChange={relaxSteps => change({ relaxSteps }, 'relaxSteps')} />
       <p className="hint">Each step moves every point to the centre of its cell. 1–3 steps give a natural, even look; many steps look very regular. <b>Relax</b> and <b>Auto-relax</b> are in the bar under the sheet.</p>
+    </Section>
+
+    <Section title="Experiment">
+      <p className="hint">Make the pattern with your hands: scatter rice, coins or buttons on the table, and each one becomes a cell.</p>
+      <Button className="wide" tip="Point a camera at things on a plain table, or choose a photo of them. The picture stays on this device." onClick={onThrow}>Throw a handful…</Button>
     </Section>
   </>
 })
